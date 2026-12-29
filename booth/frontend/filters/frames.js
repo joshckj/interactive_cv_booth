@@ -21,7 +21,11 @@ const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const grain = (i) => { let h = Math.imul(i ^ 0x9e37, 0x5bd1e995); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const cv = (read) => { const c = document.createElement("canvas"); return { c, x: c.getContext("2d", { willReadFrequently: !!read }) }; };
-const size = (o, w, h) => { o.c.width = Math.max(1, w | 0); o.c.height = Math.max(1, h | 0); o.x.imageSmoothingQuality = "high"; return o; };
+// making canvases is slow, so one that already has the right size is only wiped
+const size = (o, w, h) => { w = Math.max(1, w | 0); h = Math.max(1, h | 0); if (o.x.reset && o.c.width === w && o.c.height === h) o.x.reset(); else { o.c.width = w; o.c.height = h; } o.x.imageSmoothingQuality = "high"; return o; };
+/* scratch canvases, used again for the next picture. Everything a look draws is done before the next kit() starts */
+const pool = []; let used = 0;
+const tmp = () => (pool[used++] ||= cv());
 const work = cv(true), even = cv(true), b1 = cv(), b2 = cv(), b3 = cv(), mask = cv(true);
 let paper = null; // Vintage booth's streaks, made once
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -47,10 +51,12 @@ function hazeScene(photo) {
 const hotOnly = (o) => { for (let i = 0; i < 3; i++) { o.x.globalCompositeOperation = "multiply"; o.x.drawImage(o.c, 0, 0); } return o.c; };
 
 function kit(c, W, H, q, t, src) {
+  used = 0;
   const len = q.map((p, i) => Math.hypot(q[(i + 1) % 4].x - p.x, q[(i + 1) % 4].y - p.y)), u = (len[0] + len[1] + len[2] + len[3]) / 400;
   const cen = { x: (q[0].x + q[1].x + q[2].x + q[3].x) / 4, y: (q[0].y + q[1].y + q[2].y + q[3].y) / 4 };
   const xs = q.map((p) => p.x), ys = q.map((p) => p.y), bx = Math.max(0, Math.min(...xs)), by = Math.max(0, Math.min(...ys));
-  const box = { x: bx, y: by, w: Math.min(W, Math.max(...xs)) - bx, h: Math.min(H, Math.max(...ys)) - by };
+  // the live canvas is just the part around the frame; using all of it keeps the scratch canvases the same size as the frame moves
+  const box = src.quick ? { x: 0, y: 0, w: W, h: H } : { x: bx, y: by, w: Math.min(W, Math.max(...xs)) - bx, h: Math.min(H, Math.max(...ys)) - by };
   // where the whole camera view lies on this canvas; people and focus are given as 0 to 1 across that view
   const V = src.view || { x: 0, y: 0, w: W, h: H };
   const fx = src.focus ? V.x + src.focus.x * V.w : cen.x, fy = src.focus ? V.y + src.focus.y * V.h : cen.y;
@@ -70,17 +76,19 @@ function kit(c, W, H, q, t, src) {
      The result stays in k.pic for looks that build on it. */
   k.develop = (o) => {
     const f = src.photo.width / W, inBox = (s) => k.heads().map(({ head }) => ({ x: (head.x - box.x) * s, y: (head.y - box.y) * s, r: head.r * s }));
-    k.pic = src.quick?.(src.photo, { x: box.x * f, y: box.y * f, w: box.w * f, h: box.h * f }, k.person(), inBox, o, src.tune);
-    if (!k.pic) {
+    k.byCard = false; k.pic = src.quick?.(src.photo, { x: box.x * f, y: box.y * f, w: box.w * f, h: box.h * f }, k.person(), inBox, o, src.tune);
+    if (k.pic) k.byCard = true; else if (o.ascii) return false; else {
       const { w, h, d } = k.sample(Math.min(Math.round(box.w * f), src.cells || 2400)), who = size(mask, w, h); who.x.drawImage(k.person(), 0, 0, w, h);
       const p = who.x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = p[i * 4 + 3];
       enhance(d, m, inBox(w / box.w), src.cells ? { ...o, room: { ...o.room, blur: 0 } } : o, src.tune); work.x.putImageData(d, 0, 0); k.pic = work.c;
     }
-    k.inside(() => k.put(k.pic));
+    k.inside(() => k.put(k.pic)); return true;
   };
   // who is in front: solid on the person, clear elsewhere, at the size of the box
-  const lay = (n) => { const o = size(cv(), box.w * n, box.h * n); o.x.setTransform(o.c.width / box.w, 0, 0, o.c.height / box.h, -box.x * o.c.width / box.w, -box.y * o.c.height / box.h); return o; };
-  k.person = () => { const o = lay(1), x = o.x; if (src.person) x.drawImage(src.person, V.x, V.y, V.w, V.h); else { const e = (cx, cy, rx, ry) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, .6, 0, 0, 1); g.addColorStop(0, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }; e(face.x, face.y, u * 25, u * 32); e(face.x, face.y + u * 72, u * 56, u * 56); } return o.c; };
+  const lay = (n) => { const o = size(tmp(), box.w * n, box.h * n); o.x.setTransform(o.c.width / box.w, 0, 0, o.c.height / box.h, -box.x * o.c.width / box.w, -box.y * o.c.height / box.h); return o; };
+  let me = null;
+  k.person = () => me ||= cutOut();
+  const cutOut = () => { const o = lay(1), x = o.x; if (src.person) x.drawImage(src.person, V.x, V.y, V.w, V.h); else { const e = (cx, cy, rx, ry) => { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, .6, 0, 0, 1); g.addColorStop(0, "#fff"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }; e(face.x, face.y, u * 25, u * 32); e(face.x, face.y + u * 72, u * 56, u * 56); } return o.c; };
   // top of the head, read from the cut-out (or guessed from the face)
   k.crown = () => { if (!src.person) return { x: face.x, y: face.y - u * 25 }; const w = 120, h = Math.round(w * H / W); size(work, w, h); work.x.drawImage(src.person, 0, 0, w, h); const a = work.x.getImageData(0, 0, w, h).data, X = face.x / W * w, r = Math.max(2, u * 14 / W * w); for (let y = 0; y < h; y++) { let n = 0, sum = 0; for (let x = Math.max(0, X - r | 0); x < Math.min(w, X + r); x++) if (a[(y * w + x) * 4 + 3] > 128) { n++; sum += x; } if (n > r * .5) return { x: (sum / n + .5) / w * W, y: y / h * H }; } return { x: face.x, y: face.y - u * 25 }; };
   // every head in the frame: nose, top, distance between them and lean
@@ -129,6 +137,11 @@ function kit(c, W, H, q, t, src) {
      light with ink as the colour of its glow, so it reads on pale and dark walls alike. */
   // shine: [colour, strength, core colour] floods the space around the symbol with light, and lets a little of it spill over the person
   k.behind = ({ shine, tint, wash, halo, haloA = .35, ink, inkA = .5, far, near, nearA = 1, res = .5, front, crownLight }) => {
+    if (src.lite) {                                   // the same symbol with one simple glow, while speed matters most
+      const N = lay(1); near(N.x); N.x.setTransform(1, 0, 0, 1, 0, 0); N.x.globalAlpha = 1; N.x.globalCompositeOperation = "destination-out"; N.x.drawImage(k.person(), 0, 0, N.c.width, N.c.height);
+      const G = size(tmp(), box.w / 12, box.h / 12); G.x.drawImage(N.c, 0, 0, G.c.width, G.c.height); G.x.globalCompositeOperation = "source-in"; G.x.fillStyle = shine?.[0] || ink; G.x.fillRect(0, 0, G.c.width, G.c.height);
+      k.inside(() => { c.globalAlpha = .8; k.put(G.c); c.globalAlpha = 1; k.put(N.c); }); return;
+    }
     const who = k.person(), clear = (o) => { o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalAlpha = 1; o.x.globalCompositeOperation = "destination-out"; o.x.drawImage(who, 0, 0, o.c.width, o.c.height); return o.c; };
     const dye = (o, col) => { o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalCompositeOperation = "source-in"; o.x.fillStyle = col; o.x.fillRect(0, 0, o.c.width, o.c.height); o.x.globalCompositeOperation = "source-over"; return o; };
     const big = (img) => { const o = lay(1); o.x.drawImage(img, box.x, box.y, box.w, box.h); return o; };
@@ -142,7 +155,7 @@ function kit(c, W, H, q, t, src) {
       const glow = (fn, hide) => { const G = lay(res); fn(G.x); const N = big(G.c), b = blur(N.c, box.w, box.h), B = dye(big(b), ink), Wh = dye(big(b), "#ffffff"); c.globalCompositeOperation = "multiply"; c.globalAlpha = inkA; k.put(hide(B)); c.globalCompositeOperation = "source-over"; c.globalAlpha = .55; k.put(hide(Wh)); c.globalAlpha = nearA; k.put(hide(N)); if (lit) over.push(N.c); };
       if (near) glow(near, clear);
       if (shine) {
-        const G = lay(res); near(G.x, true); const N = big(G.c), gather = (img, n, times) => { const S = size(cv(), box.w / n, box.h / n); S.x.drawImage(img, 0, 0, S.c.width, S.c.height); const o = lay(1); for (let i = 0; i < times; i++) o.x.drawImage(S.c, box.x, box.y, box.w, box.h); return o; };
+        const G = lay(res); near(G.x, true); const N = big(G.c), gather = (img, n, times) => { const S = size(tmp(), box.w / n, box.h / n); S.x.drawImage(img, 0, 0, S.c.width, S.c.height); const o = lay(1); for (let i = 0; i < times; i++) o.x.drawImage(S.c, box.x, box.y, box.w, box.h); return o; };
         const wide = dye(gather(blur(N.c, box.w, box.h), 26, 4), shine[0]), mid = dye(gather(N.c, 13, 2), shine[0]), tight = dye(gather(N.c, 6, 2), shine[2] || "#ffffff");
         c.globalCompositeOperation = "screen"; c.globalAlpha = .3 * shine[1]; k.put(clear(wide)); c.globalAlpha = .45 * shine[1]; k.put(clear(mid)); c.globalAlpha = .5 * shine[1]; k.put(clear(tight)); c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; k.put(clear(N));
       }
@@ -153,7 +166,7 @@ function kit(c, W, H, q, t, src) {
     });
   };
   // one-sided light on the person: bright from the left, shadow on the right. Light only, nobody's features are moved
-  k.sculpt = (hi, lo, a) => { const o = lay(1), g = o.x.createLinearGradient(face.x - u * 24, face.y - u * 14, face.x + u * 26, face.y + u * 16); const H = rgb(hi).join(), S = rgb(lo).join(); g.addColorStop(0, `rgba(${H},.9)`); g.addColorStop(.42, `rgba(${H},.45)`); g.addColorStop(.56, `rgba(${S},.2)`); g.addColorStop(1, `rgba(${S},1)`); o.x.fillStyle = g; o.x.fillRect(box.x, box.y, box.w, box.h); o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalCompositeOperation = "destination-in"; o.x.drawImage(k.person(), 0, 0); k.inside(() => { c.globalCompositeOperation = "soft-light"; c.globalAlpha = a; k.put(o.c); }); };
+  k.sculpt = (hi, lo, a) => { if (src.lite) return; const o = lay(1), g = o.x.createLinearGradient(face.x - u * 24, face.y - u * 14, face.x + u * 26, face.y + u * 16); const H = rgb(hi).join(), S = rgb(lo).join(); g.addColorStop(0, `rgba(${H},.9)`); g.addColorStop(.42, `rgba(${H},.45)`); g.addColorStop(.56, `rgba(${S},.2)`); g.addColorStop(1, `rgba(${S},1)`); o.x.fillStyle = g; o.x.fillRect(box.x, box.y, box.w, box.h); o.x.setTransform(1, 0, 0, 1, 0, 0); o.x.globalCompositeOperation = "destination-in"; o.x.drawImage(k.person(), 0, 0); k.inside(() => { c.globalCompositeOperation = "soft-light"; c.globalAlpha = a; k.put(o.c); }); };
   // brightness 0 to 1 stretched to the full range, plus the average brightness around each point
   k.tone = (cells) => { const { w, h, d } = k.sample(cells), a = d.data, Y = new Float32Array(w * h), A = new Float32Array(w * h), hist = new Uint32Array(256); for (let i = 0; i < Y.length; i++) { const v = a[i * 4] * .3 + a[i * 4 + 1] * .59 + a[i * 4 + 2] * .11; Y[i] = v; hist[v | 0]++; }
     let lo = 0, hi = 255, n = 0; while (lo < 200 && (n += hist[lo]) < Y.length * .02) lo++; n = 0; while (hi > 60 && (n += hist[hi]) < Y.length * .02) hi--; const span = Math.max(40, hi - lo); for (let i = 0; i < Y.length; i++) Y[i] = clamp((Y[i] - lo) / span, 0, 1);
@@ -162,7 +175,8 @@ function kit(c, W, H, q, t, src) {
   /* the finish: the picture stays as sharp as it is, with a touch of glow from its brightest parts and a thin line of
      light along the inside of the border. (The designs' old-screen finish made the picture 240 pixels wide.) */
   k.finish = ({ glow = .12 } = {}) => {
-    const me = size(cv(), box.w / 2, box.h / 2); me.x.drawImage(c.canvas, box.x, box.y, box.w, box.h, 0, 0, me.c.width, me.c.height);
+    if (src.lite) return;
+    const me = size(tmp(), box.w / 2, box.h / 2); me.x.drawImage(c.canvas, box.x, box.y, box.w, box.h, 0, 0, me.c.width, me.c.height);
     k.inside(() => { if (glow) { c.globalCompositeOperation = "screen"; c.globalAlpha = glow; k.put(blur(hotOnly(me), me.c.width, me.c.height)); c.globalCompositeOperation = "source-over"; }
       c.lineJoin = "round"; c.strokeStyle = "#fff"; for (let i = 0; i < 6; i++) { c.globalAlpha = .045; c.lineWidth = u * (2 + i * 1.1); k.poly(q); c.stroke(); } c.globalAlpha = 1; });
   };
@@ -175,7 +189,7 @@ function kit(c, W, H, q, t, src) {
 }
 
 // a part of a picture averaged down to a few blocks
-const blurTo = (img, x, y, w, h, nx, ny) => { const a = size(cv(), nx * 8, ny * 8), b = size(cv(), nx * 2, ny * 2), o = size(cv(), nx, ny); a.x.drawImage(img, x, y, w, h, 0, 0, nx * 8, ny * 8); b.x.drawImage(a.c, 0, 0, nx * 2, ny * 2); o.x.drawImage(b.c, 0, 0, nx, ny); return o.c; };
+const blurTo = (img, x, y, w, h, nx, ny) => { const a = size(tmp(), nx * 8, ny * 8), b = size(tmp(), nx * 2, ny * 2), o = size(tmp(), nx, ny); a.x.drawImage(img, x, y, w, h, 0, 0, nx * 8, ny * 8); b.x.drawImage(a.c, 0, 0, nx * 2, ny * 2); o.x.drawImage(b.c, 0, 0, nx, ny); return o.c; };
 const starPath = (c, r, w = .16) => { c.beginPath(); for (let i = 0; i < 4; i++) { const A = i * TAU / 4, B = A + TAU / 8, D = A + TAU / 4; c.lineTo(Math.cos(A) * r, Math.sin(A) * r); c.quadraticCurveTo(Math.cos(B) * w * r, Math.sin(B) * w * r, Math.cos(D) * r, Math.sin(D) * r); } };
 
 // the cute looks share a soft, dreamy portrait; each one brings its own light, which falls on people and room alike
@@ -227,10 +241,13 @@ const FRAMES = [
 { id: "dizzy", set: "interesting", name: "Dizzy", look: "Sickly green-gold light, deep shadows and smooth skin. The room sways and doubles while your stare stays locked.", pose: "Chin down, eyes up, no smile.",
   draw(k) { const { c, u, t, box } = k; k.develop({ map: ["#0a130b", "#2c3d26", "#7d8a52", "#c5c988", "#f4f2c0", "#fffde6"], mapMix: .52, con: .22, sat: .85, bright: .7, fade: 26, grain: 5, room: { dim: .9, blur: .2 } });
     // everything sways and doubles a little; the sharp picture stays underneath, so the stare holds
-    const o = size(cv(), k.pic.width, k.pic.height), dx = Math.sin(t * 1.1) * u * 2.6, dy = Math.cos(t * .8) * u * 1.4; o.x.drawImage(blur(k.pic, k.pic.width, k.pic.height), 0, 0, o.c.width, o.c.height); o.x.globalAlpha = .5; o.x.drawImage(k.pic, 0, 0);
+    const dx = Math.sin(t * 1.1) * u * 2.6, dy = Math.cos(t * .8) * u * 1.4;
+    if (k.src.lite) k.inside(() => { c.globalAlpha = .16; k.put(k.pic, dx, dy); c.globalAlpha = .14; k.put(k.pic, -dx, -dy); }); else {
+    const o = size(tmp(), k.pic.width, k.pic.height); o.x.drawImage(blur(k.pic, k.pic.width, k.pic.height), 0, 0, o.c.width, o.c.height); o.x.globalAlpha = .5; o.x.drawImage(k.pic, 0, 0);
     // less of the doubling on people, or teeth and eyes turn into a mesh
     o.x.globalAlpha = .7; o.x.globalCompositeOperation = "destination-out"; o.x.drawImage(k.person(), 0, 0, o.c.width, o.c.height);
-    k.inside(() => { for (const m of [-1, 1]) { c.globalAlpha = .3; k.put(o.c, dx * m, dy * m); } c.globalAlpha = 1; }); k.sculpt("#fffbd0", "#0b1a0c", .35); k.inside(() => k.fill(k.ring("#0a140a", 1, 40, 100), "multiply", .45));
+    k.inside(() => { for (const m of [-1, 1]) { c.globalAlpha = .3; k.put(o.c, dx * m, dy * m); } c.globalAlpha = 1; }); }
+    k.sculpt("#fffbd0", "#0b1a0c", .35); k.inside(() => k.fill(k.ring("#0a140a", 1, 40, 100), "multiply", .45));
     k.frame(); } },
 { id: "cat-doodle", set: "interesting", name: "Cat doodle", look: "A dim bedroom selfie with cat ears, cheeks and whiskers drawn on in white pen. Everyone gets their own, fitted to their face.", pose: "Tilt your head back a little and look bored.",
   draw(k) { const { c } = k; k.develop({ con: .28, sat: .62, sharp: .8, tones: ["#4a2f6b", "#ffdcd2", .34], mids: ["#c89ab0", .16], fade: 34, bright: .68, grain: 5, room: { dim: .86, blur: .3 } }); k.sculpt("#fff0ea", "#1c1428", .32);
@@ -250,7 +267,9 @@ const FRAMES = [
       x.restore(); } });
     k.frame(); } },
 { id: "ascii-art", set: "interesting", name: "ASCII art", look: "The whole picture is typed out in letters and symbols on a dark screen, you included. People glow in their own colours while the room stays dim.", pose: "Come in close and hold a big, clear expression.",
-  draw(k) { const { c, box } = k, cols = 100, { w, h, a, Y, A } = k.tone(cols * 2), cw = box.w / cols, ch = cw * 1.5, rows = Math.ceil(box.h / ch), ramp = " .,:;~=+*xoa#%@";
+  draw(k) { const { c, box } = k, cols = 100;
+    if (k.src.quick && k.develop({ ascii: box.w / cols, bright: .62, con: 0 })) return k.frame({ glow: 0 });      // typed out by the graphics card
+    const { w, h, a, Y, A } = k.tone(cols * 2), cw = box.w / cols, ch = cw * 1.5, rows = Math.ceil(box.h / ch), ramp = " .,:;~=+*xoa#%@";
     const who = size(cv(true), w, h); who.x.drawImage(k.person(), 0, 0, w, h); const P = who.x.getImageData(0, 0, w, h).data;
     k.inside(() => k.fill("#060b0a", "source-over", 1));
     k.pen((x) => { x.font = `700 ${cw * 1.85}px ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace`; x.textAlign = "center"; x.textBaseline = "middle";
@@ -270,11 +289,12 @@ const FRAMES = [
     k.frame(); } },
 { id: "big-pixels", set: "interesting", name: "Big pixels", look: "The whole picture breaks into big square blocks of colour. Up close it's a mosaic, from across the room it's you.", pose: "Make a bold shape with your arms, because small details disappear.",
   draw(k) { const { c, box } = k; k.develop({ con: .15, sat: 1, bright: .72, fade: 24, room: { dim: .94, sat: .9, blur: 0 } });
-    const nx = 38, s = box.w / nx, ny = Math.ceil(box.h / s), full = size(cv(), nx * 8, ny * 8); full.x.drawImage(k.pic, 0, 0, k.pic.width, k.pic.height, 0, 0, nx * 8, box.h / s * 8); const t = blurTo(full.c, 0, 0, nx * 8, ny * 8, nx, ny);
+    const nx = 38, s = box.w / nx, ny = Math.ceil(box.h / s), full = size(tmp(), nx * 8, ny * 8); full.x.drawImage(k.pic, 0, 0, k.pic.width, k.pic.height, 0, 0, nx * 8, box.h / s * 8); const t = blurTo(full.c, 0, 0, nx * 8, ny * 8, nx, ny);
     const blocks = (x) => { x.imageSmoothingEnabled = false; x.drawImage(t, box.x, box.y, nx * s, ny * s); x.imageSmoothingEnabled = true; }; k.inside(() => blocks(c)); k.pen(blocks); // again on top, so the edges of the blocks stay sharp
     k.frame({ glow: 0 }); } },
 { id: "comic", set: "interesting", name: "Comic print", look: "The photo printed as ink dots on warm paper, with only a blush of colour left.", pose: "Go for one big clear expression.",
-  draw(k) { const { c, u, box } = k; k.develop({ con: .32, sat: 1.05, bright: .74, clear: .5, sharp: 2, steps: 5, tones: ["#3a2470", "#fff0c8", .4], room: { blur: 0 } });
+  draw(k) { const { c, u, box } = k; k.develop({ con: .32, sat: 1.05, bright: .74, clear: .5, sharp: 2, steps: 5, tones: ["#3a2470", "#fff0c8", .4], room: { blur: 0 }, dots: u * 1.12 });
+    if (k.byCard) return k.frame();                     // the graphics card has already put the dots in
     // the ink: dots over the whole page, bigger where it is darker. They are smaller and lighter on people, so faces read
     if (k.pic !== work.c) { size(work, 480, 480 * box.h / box.w); work.x.drawImage(k.pic, 0, 0, work.c.width, work.c.height); }
     const d = work.x.getImageData(0, 0, work.c.width, work.c.height), { width: w, height: h, data: a } = d, st = u * 1.12, r = .5, C = Math.cos(r), S = Math.sin(r), n = Math.ceil(Math.hypot(box.w, box.h) / st / 2), who = size(cv(true), w, h); who.x.drawImage(k.person(), 0, 0, w, h); const P = who.x.getImageData(0, 0, w, h).data;

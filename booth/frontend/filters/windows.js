@@ -1,7 +1,8 @@
 /* The object each look sits in: a desktop window, a CD case, a strip of film and so on, like the frames of a retro booth.
    They are plain shapes, drawn last and always at the full size of the view, so the trim stays crisp even when the live
    picture inside is a little softer. All designs are made up; no real brands.
-   shadow() goes under the frame, trim() on top of it, room() tints the view around it. */
+   Nothing here or in the looks may touch the picture outside the frame (fkyl): only the white line and its corner dots
+   lie on the edge. */
 const TAU = Math.PI * 2;
 const FONT = "DotGothic16, ui-monospace, Menlo, Consolas, monospace";
 
@@ -134,28 +135,14 @@ const TRIMS = {
     b.on(w - 11, h - 11, () => { c.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, r = i % 2 ? 4.6 : 6.4; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fillStyle = "#e8433f"; c.fill(); c.strokeStyle = "#221a3c"; c.lineWidth = 0.6; c.lineJoin = "round"; c.stroke(); c.rotate(-0.15); c.fillStyle = "#fff"; c.font = `4px ${FONT}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("No.1", 0, 0.2); });
   },
 };
-/* the colour each look lends to the room around the frame. Pale and faint: the room should only look lit by the same light */
-const ROOMS = { "starlight": "#dfeaff", "fairy-garden": "#eefbe4", "compass-star": "#f1e6ff", "black-and-white": "#efeeea", "old-tv": "#f7dfcd", "glitch": "#dfeefa", "dizzy": "#eef0cf", "cat-doodle": "#f7e4ea", "ascii-art": "#dcf3e6", "vintage-booth": "#f3e6d0", "big-pixels": "#e9f0f7", "comic": "#fff0d2" };
 const outline = (c, q, dx = 0, dy = 0) => { c.beginPath(); q.forEach((p, i) => (i ? c.lineTo(p.x + dx, p.y + dy) : c.moveTo(p.x + dx, p.y + dy))); c.closePath(); };
 
-/* a pale veil over the whole view; the frame is drawn on top of it. It lifts the darkest parts most, like light haze */
-export function room(c, id) { c.save(); c.globalAlpha = 0.12; c.fillStyle = ROOMS[id] || "#f3eee6"; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
-/* what lies under the frame: a soft shadow, a little below the frame, built from widening strokes (cheaper than a real blur) */
-export function shadow(c, q, quick = false) {
-  const u = q.reduce((t, p, i) => t + Math.hypot(q[(i + 1) % 4].x - p.x, q[(i + 1) % 4].y - p.y), 0) / 400;
-  c.save(); c.lineJoin = "round"; c.strokeStyle = c.fillStyle = "#140f1c"; outline(c, q, u * 0.7, u * 2.4);
-  const by = quick ? 3 : 1;                                  // fewer, stronger steps while the hands shape the frame
-  for (let i = by; i <= 9; i += by) { c.globalAlpha = by * (0.012 + 0.0055 * (9 - i)); c.lineWidth = u * i * 1.5; c.stroke(); }
-  c.globalAlpha = 0.25; c.fill();
-  // and the light of the white border, on the outside only so it doesn't wash out the trim
-  c.strokeStyle = "#fff"; outline(c, q); for (let i = by; i <= 8; i += by) { c.globalAlpha = by * (0.035 + 0.004 * (8 - i)); c.lineWidth = u * (1 + i * 0.95); c.stroke(); } c.restore();
-}
 /* the object, then the white line and corner dots that every frame shares */
 export function trim(c, id, q, t, date = "") {
   const u = q.reduce((s, p, i) => s + Math.hypot(q[(i + 1) % 4].x - p.x, q[(i + 1) % 4].y - p.y), 0) / 400;
   c.save(); outline(c, q); c.clip(); TRIMS[id]?.(board(c, q, date), t); c.restore();
   c.save(); c.lineJoin = "round"; c.strokeStyle = c.fillStyle = "#fff"; outline(c, q);
   c.lineWidth = u * 1.3; c.stroke();
-  for (const p of q) for (const [r, a] of [[3.8, 0.08], [3.3, 0.1], [2.8, 0.14], [2.4, 0.2], [1.9, 1]]) { c.globalAlpha = a; c.beginPath(); c.arc(p.x, p.y, u * r, 0, TAU); c.fill(); }
+  for (const p of q) { c.beginPath(); c.arc(p.x, p.y, u * 1.9, 0, TAU); c.fill(); }
   c.restore();
 }

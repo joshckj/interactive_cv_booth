@@ -11,7 +11,7 @@ const DIM = 1.5;                         // stretching by less than this isn't w
 const GRAINY = 5;                        // a picture this dark is mostly grain in the shadows, so opening them up doesn't help
 const TRY = 4, TRY_BRIGHT = 12;          // readings to give a look before trying the next one, in a dim and in a bright picture
 const make = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
-const out = make(1, 1), ox = out.getContext("2d"), tiny = make(64, 36), tx = tiny.getContext("2d", { willReadFrequently: true });
+const out = make(1, 1), ox = out.getContext("2d"), tiny = make(64, 36), tx = tiny.getContext("2d", { willReadFrequently: false });
 let look = 0, missed = 0, at = -1e9, range = LOOKS.map(() => null), median = 128;
 
 function measure(source) {

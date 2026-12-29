@@ -1,6 +1,8 @@
 import { FilesetResolver, HandLandmarker } from "./vendor/vision_bundle.mjs";
-import { FILTERS, filter, filterNumber, stepFilter, drawLive, filteredLayer, study, pinched, resetPinch } from "./filters.js";
-import { keepHands, resetHands, tooClose } from "./closeup.js";
+import { FILTERS, filter, filterNumber, stepFilter, drawLive, filteredLayer, fitPicture, study, pinched, resetPinch, easeLive, warmUp } from "./filters.js";
+import { keepHands, resetHands, tooClose, eachOnce } from "./closeup.js";
+import { steadyHands, resetSteady } from "./steady.js";
+import { drawMarks } from "./marks.js";
 import { brighten, isDim, saw } from "./eyes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,10 +19,11 @@ const state = {
   photo2: null,       // mirrored full-size canvas: the part behind the frame ends up INSIDE it
   photo3: null,       // main photo without the frame drawn on it
   box: null,          // locked frame: 4 corners [{x,y}] (clockwise), video px
-  layer: null,        // pre-rendered canvas: photo 2 cropped to the frame, with the filter and border
+  layer: null,        // pre-rendered canvas: photo 2 shrunk into the frame, with the filter and border
   q: null,            // the 4-corner shape being made right now (step 1), video px. null = no frame yet
   byMouse: false,     // that shape was drawn with the mouse, so it stays without hands
   hands: [],          // hands in the current video frame: 21 points {x,y} each, mirrored video px (steps 1-3)
+  makers: [],         // the same hands with unsure readings held back: these make the frame (step 1)
   handsAt: 0,         // last time two hands were seen
   drag: null,
   tracking: false,    // hands are being read, so step 1 shows the picture they were read from
@@ -90,7 +93,7 @@ async function startCamera() {
     vf.style.setProperty("--ar-num", state.vw / state.vh);
     vf.classList.add("live");
     $("empty").hidden = true;
-    refreshUI();
+    refreshUI(); warmUp();
     requestAnimationFrame(loop);
   } catch (e) {
     $("btn-cam").disabled = false;
@@ -125,19 +128,31 @@ function inPoly(p, q) {
 function trackHands() {
   sctx.setTransform(-1, 0, 0, 1, state.vw, 0); sctx.drawImage(video, 0, 0, state.vw, state.vh);
   const now = performance.now(), clear = brighten(seen, now), res = landmarker.detectForVideo(clear, now);
-  state.hands = (res?.landmarks || []).slice(0, 2).map((h) => h.map((p) => ({ x: p.x * state.vw, y: p.y * state.vh })));
+  state.hands = eachOnce((res?.landmarks || []).slice(0, 2).map((h, i) => Object.assign(h.map((p) => ({ x: p.x * state.vw, y: p.y * state.vh })), { sig: res.handednesses?.[i]?.[0]?.score })));   // one hand can be found twice
   saw(state.hands.length >= (state.step === 1 ? 2 : 1));
-  if (state.step === 1) state.hands = keepHands(state.hands, clear, now, state.vw); else resetHands();   // hands too close for the model
-  rate.n++;
+  if (state.step === 1) {
+    state.hands = keepHands(state.hands, seen, now, state.vw);            // hands too close for the model
+    state.makers = steadyHands(state.hands, now, state.vw, state.vh);     // and nothing jumps when it's unsure
+  } else { resetHands(); resetSteady(); state.makers = []; }
+  rate.n++; keepPace(now);
   if (now - rate.at > 1000) {
     if (rate.at && now - rate.at < 2000) setTrack("ok", `Hand tracking: ${Math.round((rate.n * 1000) / (now - rate.at))} a second, ${state.hands.length} hand${state.hands.length === 1 ? "" : "s"}${clear !== seen && isDim() ? ", dim room" : ""}`);
     rate.at = now; rate.n = 0;
   }
 }
 const rate = { at: 0, n: 0 };                              // readings a second, shown at the top right
+/* how long a reading takes without and with a frame. A frame must not slow the video down: if it does, its live picture gets lighter */
+const pace = { last: 0, free: 0, framed: 0, n: 0 };
+function keepPace(now) {
+  const ms = now - pace.last; pace.last = now;
+  if (state.step !== 1 || ms > 1000) { pace.n = 0; return; }
+  if (!state.q) { pace.free += (ms - (pace.free || ms)) * 0.1; pace.free ||= ms; pace.framed = 0; pace.n = 0; return; }
+  pace.framed ||= ms; pace.framed += (ms - pace.framed) * 0.1;
+  if (++pace.n > 12 && pace.framed > Math.max(40, pace.free * 1.25)) { easeLive(); pace.n = 0; pace.framed = 0; }
+}
 const palmLength = (h) => dist(h[0], h[9]);
 /* pinch: thumb and index tips together, other fingers not curled into a fist */
-const isPinch = (h) => dist(h[4], h[8]) < 0.25 * palmLength(h) && dist(h[12], h[0]) > 0.9 * dist(h[10], h[0]);
+const isPinch = (hand) => { const h = hand.read || hand; return !hand.followed && dist(h[4], h[8]) < 0.25 * palmLength(h) && dist(h[12], h[0]) > 0.9 * dist(h[10], h[0]); };
 /* open palm: four straight fingers pointing up, thumb well apart from the index finger (so never a pinch) */
 function isPalm(h) {
   const straight = (tip) => dist(h[tip], h[0]) / (dist(h[tip - 2], h[0]) || 1);
@@ -157,20 +172,15 @@ function smoothTip(t, p, dt) {
   t.x += b * (p.x - t.x); t.y += b * (p.y - t.y);
 }
 function followTips(hands, now) {
-  const start = (p) => ({ x: p.x, y: p.y, rx: p.x, ry: p.y, vx: 0, vy: 0, odd: false });
+  const start = (p) => ({ x: p.x, y: p.y, rx: p.x, ry: p.y, vx: 0, vy: 0 });
   const fresh = (h) => ({ palm: h[9], tips: [start(h[4]), start(h[8])] });
   if (tips.hands.length < 2 || now - tips.at > 300) { tips.hands = hands.map(fresh); tips.at = now; return; }
   const [a, b] = tips.hands, dt = Math.max(0.001, (now - tips.at) / 1000);
   // the model may list the hands in either order: keep each one with the hand it was
   if (dist(a.palm, hands[1][9]) + dist(b.palm, hands[0][9]) < dist(a.palm, hands[0][9]) + dist(b.palm, hands[1][9])) hands = [hands[1], hands[0]];
   hands.forEach((h, i) => {
-    const old = tips.hands[i], mx = h[9].x - old.palm.x, my = h[9].y - old.palm.y;
-    [h[4], h[8]].forEach((p, j) => {
-      const t = old.tips[j];
-      // a tip that leaps while its palm doesn't is usually a bad reading: skip one, believe it if the next agrees
-      t.odd = !t.odd && Math.hypot(p.x - t.rx - mx, p.y - t.ry - my) > 0.9 * palmLength(h);
-      if (!t.odd) smoothTip(t, p, dt);
-    });
+    const old = tips.hands[i];
+    [h[4], h[8]].forEach((p, j) => smoothTip(old.tips[j], p, dt));
     old.palm = h[9];
   });
   tips.at = now;
@@ -206,7 +216,8 @@ function alignQuad(cur, target) {
 /* ---------- the frame appears with the fingers and leaves with them ---------- */
 /* target: the shape between the fingertips. Returns it once the hands are really making a frame, null otherwise */
 function spawnFrame(target, now) {
-  spawn.count = hold.spread && bigQuad(target) ? spawn.count + 1 : 0;
+  const real = !state.makers.some((h) => h.gone);
+  spawn.count = real && hold.spread && bigQuad(target) ? spawn.count + 1 : 0;
   if (hold.spread || state.hands.some(isPinch)) spawn.madeAt = now;          // a pinch only changes the filter
   if (state.q && !state.byMouse) return now - spawn.madeAt < RELAX_MS ? target : null;
   if (spawn.count < SPAWN_READINGS) return state.q;                          // nothing yet, or what the mouse drew
@@ -263,11 +274,11 @@ function frameBorder(ctx, q) {
   polyPath(ctx, q);
   ctx.lineWidth = Math.max(3, state.vw / 300); ctx.lineJoin = "round"; ctx.strokeStyle = "#fff"; ctx.stroke();
 }
-/* Crop the photo to the frame, like looking through a window: nothing is moved, scaled or warped.
+/* The whole photo made smaller until it just fills the frame: never stretched, no gaps, as little as possible cut off.
    Filtered photo + border, on a full-size canvas. Used for the live view AND the final image. */
 function renderLayer(photo, q) {
   try { return filteredLayer(photo, q); } catch (e) { console.warn("filter:", e); }
-  // plain version, only if the filter fails: shadow + cropped photo + white border
+  // plain version, only if the filter fails: shadow + shrunken photo + white border
   const { vw, vh } = state;
   const c = Object.assign(document.createElement("canvas"), { width: vw, height: vh });
   const ctx = c.getContext("2d");
@@ -278,7 +289,8 @@ function renderLayer(photo, q) {
   ctx.restore();
   ctx.save();
   polyPath(ctx, q); ctx.clip();
-  ctx.drawImage(photo, 0, 0);
+  const m = fitPicture(q, vw, vh);
+  ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f); ctx.drawImage(photo, 0, 0);
   ctx.restore();
   frameBorder(ctx, q);
   return c;
@@ -314,7 +326,7 @@ function drawHold(ctx, q, ms) {
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = size / 4; ctx.fillStyle = "#fff";
   ctx.fillText(Math.max(1, Math.ceil((HOLD_MS - ms) / 1000)), c.x, c.y); ctx.restore();
 }
-/* step 2 live view: the camera shows with its filter inside the frame, everything that will be cut off is dimmed */
+/* step 2 live view: the whole camera picture, small and with its filter, inside the frame. The room around it is dimmed */
 function drawWindow(ctx, q) {
   ctx.beginPath(); ctx.rect(0, 0, state.vw, state.vh);
   q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
@@ -344,7 +356,10 @@ function draw() {
     const now = performance.now(), held = holdTime(now);
     if (!drawLive(ctx, state.tracking ? seen : video, state.q, now, state.tracking)) drawGhost(ctx, state.q);
     if (held > HOLD_SHOW_MS) drawHold(ctx, state.q, held);
-    handles(ctx, state.q);
+    if (state.byMouse) handles(ctx, state.q);
+    drawMarks(ctx, state.makers, state.byMouse ? null : state.q, now);
+  } else if (step === 1) {
+    drawMarks(ctx, state.makers, null, performance.now());
   } else if (step === 2 && state.box) {
     drawWindow(ctx, state.box);                             // exactly what the inside photo will keep
   } else if (step === 3 && state.layer) {
@@ -359,19 +374,19 @@ function loop() {
   requestAnimationFrame(loop);
   if (!state.stream || video.readyState < 2) return;
   const tracking = landmarker && state.step < 4 && !state.busy && !state.drag;
-  if (!tracking) state.hands = [];
+  if (!tracking) state.hands = state.makers = [];
   else if (video.currentTime === lastVideoTime && state.step === 1 && state.tracking) return;   // nothing new to show
   if (tracking && video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
     trackHands();
-    const now = performance.now(), target = state.step === 1 ? handsToQuad(state.hands, now) : null;
+    const now = performance.now(), target = state.step === 1 ? handsToQuad(state.makers, now) : null;
     if (pinched(state.hands, isPinch, now) && (state.step > 1 || state.q)) { changeFilter(1); resetHold(); }
     if (state.step > 1) updatePalm(now);
     if (target) {
       if (now - hold.seenAt > HOLD_GAP_MS) resetHold();
-      hold.seenAt = state.handsAt = now;
+      if (!state.makers.some((h) => h.gone)) hold.seenAt = state.handsAt = now;
       state.q = spawnFrame(target, now);
-      const steady = steadyQuad(tipsToQuad(state.hands.map((h) => ({ tips: [h[4], h[8]] }))));
+      const steady = steadyQuad(tipsToQuad(state.makers.map((h) => ({ tips: [h[4], h[8]] }))));
       if (!state.q || state.byMouse || !bigQuad(steady)) resetHold();
       else updateHold(steady, now);
       if (holdTime(now) >= HOLD_MS) { state.q = steady; lockFrame(); }
@@ -381,10 +396,10 @@ function loop() {
   if (state.step === 1) {
     const now = performance.now();
     if (hold.anchor && now - hold.seenAt > HOLD_GAP_MS) resetHold();
-    if (now - state.handsAt > HOLD_GAP_MS) { spawn.count = 0; if (!state.byMouse) state.q = null; }   // hands gone, frame gone
+    if (now - state.handsAt > HOLD_GAP_MS && state.makers.length < 2) { spawn.count = 0; if (!state.byMouse) state.q = null; }   // hands gone, frame gone
     $("btn-main").disabled = !state.q;
     setHint(holdTime(now) > HOLD_SHOW_MS ? "Hold still to lock the frame…"
-      : now - state.handsAt < 300 && !hold.spread && !state.hands.some(isPinch) ? "Spread your thumbs and index fingers apart"
+      : now - state.handsAt < 300 && !hold.spread && !state.makers.some(isPinch) ? "Spread your thumbs and index fingers apart"
       : tooClose(now) ? "Move back until your palms show, then come closer again" : state.q ? HINTS[1] : landmarker ? NO_FRAME : "Drag on the picture to draw a frame");
   } else if (state.step < 4 && !state.busy) setHint(palmHint(performance.now()));
   draw();
@@ -472,7 +487,7 @@ async function takePhoto2() {                 // decides WHAT goes in the frame
   state.busy = true; refreshUI();
   setHint("Get inside the frame…");
   await countdown();
-  state.photo2 = await bestShot(state.box);     // a clean photo; the filter is an edit made on it afterwards
+  state.photo2 = await bestShot();              // a clean photo; the filter is an edit made on it afterwards
   await study(state.photo2).catch(() => {});
   state.layer = renderLayer(state.photo2, state.box);
   $("img-2").src = cutOut(state.layer, state.box).toDataURL("image/png");
@@ -539,9 +554,10 @@ function refreshUI() {
   $("card-1").hidden = !state.photo1 || step === 1;
   $("card-2").hidden = !state.photo2 || step < 3;
   $("card-3").hidden = step !== 4;
+  $("btn-save").hidden = step !== 4;
   if (!busy) setHint(HINTS[step]);
 }
-function startOver() { Object.assign(state, { step: 1, photo1: null, photo2: null, photo3: null, box: null, final: null, q: null, byMouse: false, layer: null }); resetHold(); refreshUI(); }
+function startOver() { Object.assign(state, { step: 1, photo1: null, photo2: null, photo3: null, box: null, final: null, q: null, byMouse: false, layer: null }); resetHold(); resetSteady(); refreshUI(); }
 $("btn-main").onclick = () => {
   if (state.busy || !state.stream) return;
   [null, lockFrame, takePhoto2, takePhoto3, startOver][state.step]();
@@ -554,14 +570,27 @@ $("btn-back").onclick = () => {
   if (state.step === 2) { state.photo2 = null; state.layer = null; }
   refreshUI();
 };
-$("save").onclick = (e) => {
+$("save").onclick = $("btn-save").onclick = (e) => {
   e.preventDefault();
   state.final?.toBlob((b) => {
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `frame-booth-${Date.now()}.png` });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
 };
+/* ---------- full screen: only the camera, with the buttons small in the corner ---------- */
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((e) => console.warn("full screen:", e));
+  $("btn-full").blur();                       // so Space still means the main button
+}
+$("btn-full").hidden = !document.fullscreenEnabled;
+$("btn-full").onclick = toggleFull;
+document.addEventListener("fullscreenchange", () => {
+  const on = !!document.fullscreenElement;
+  document.body.classList.toggle("full", on);
+  $("btn-full").textContent = on ? "Exit full screen" : "Full screen";
+});
 document.addEventListener("keydown", (e) => {
+  if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.fullscreenEnabled) toggleFull();
   if (/^Arrow(Left|Right)$/.test(e.code) && document.activeElement.tagName !== "SELECT") changeFilter(e.code === "ArrowRight" ? 1 : -1);
   if (e.code === "Space" && !/SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("btn-main").click(); }
 });

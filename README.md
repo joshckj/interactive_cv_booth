@@ -38,20 +38,25 @@ buttons and `Space` still work too.
    thumbs and index fingers are the four corners and the frame follows them, so it can be any shape
    with four straight sides. For a tall frame, turn your hands sideways and hold one above the other.
    Moving your hands closer to the camera should make the frame bigger (untested). Hold still for 3 seconds and the frame locks by itself; the outline fills in
-   blue while you hold, and moving your hands restarts the 3 seconds.
-2. **Photo inside the frame** - the locked frame works like a window. You see the live camera inside
-   it and everything that will be cut off is dimmed, so move until you look right, then show your
-   palm. It is cropped to the frame, never stretched.
+   blue while you hold, and moving your hands restarts the 3 seconds. Small boxes mark every fingertip the booth sees, with
+   how sure it is (`SIG`) and how many tips (`ID:TIP`) beside each hand. When it is unsure, the frame stays at its last good place
+   for up to about a second (`HOLDING`) instead of jumping. The boxes are never in a photo.
+2. **Photo inside the frame** - the whole camera picture is made smaller until it just fills the
+   locked frame, tilted along with it. It is never stretched and as little as possible is cut off; how much depends on
+   the frame's shape. The room around the frame is dimmed. Move until you look right, then show your palm.
 3. **Main picture** - the big shot. While you pose, the framed photo is shown live in its place;
    after the countdown the combined picture is shown straight away. Click **Save PNG**.
 
 Buttons let you redo a step: *Move the frame*, *Retake inside photo*, *Retake main photo*, or
 *Start over*.
 
+**Full screen:** click *Full screen* on the camera picture, or press `F`. Only the camera and the small buttons in
+the corner stay. Press `F` or `Esc` to leave; the timer, filter names and small photos are on the normal page.
+
 ### Filters
 
 The picture inside the frame has one of 12 filters, shown live and saved in the final picture; the
-main picture around it only gets a faint veil of the same light and the frame's shadow. Each filter has its own
+main picture around it is never changed. Each filter has its own
 object around it, such as a desktop window, a CD case or a strip of film. The booth first takes a clean photo (the sharpest of a few frames in a
 row), then edits that photo at full size, so the saved picture is clearer than the live view. **Pinch** your thumb and index finger together, then open them, to move to
 the next one. It works while you make the frame (one or both hands, as one change) and in steps 2 and 3,
@@ -80,13 +85,17 @@ If hand tracking is unavailable or you just want precision, set the shape with t
       frontend/
         index.html           page structure
         style.css            white modern UI + background design
-        app.js               camera, hand tracking, hold-to-lock, crop and preview, capture flow
+        app.js               camera, hand tracking, hold-to-lock, preview, capture flow
         closeup.js           keeps the frame going when hands are too close for the hand tracker
+        steady.js            holds the frame still while the tracking is unsure
+        marks.js             the boxes and readout on the fingertips
+        fingers/             finds the five fingertips without the palm: finder.js, its network finder.bin,
+                             and TensorFlow.js to run it
         eyes.js              brightens the picture the hand tracker reads when the room is dim
         filters.js           draws the filter in the frame, live and for photos; detects the pinch
         filters/
           frames.js          the 12 looks
-          windows.js         the object around each picture, the white border, shadow and room tone
+          windows.js         the object around each picture and the white border
           live-photo.js      the photo edit on the graphics card, for the live view
           photo.js           the photo edit under every look: noise, exposure, sharpness, softer room
           heads.js           finds heads and faces
@@ -105,7 +114,8 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 - In step 1 the page shows the exact picture the hands were read from, so the corners sit on the
   fingertips even if a reading is slow. The top right shows how many readings a second it manages;
   below about 20, close other apps or check that the browser's graphics acceleration is on.
-- Filters that treat people and background differently use MediaPipe's selfie segmenter in a worker. The
+- Filters that treat people and background differently use MediaPipe's selfie segmenter in a worker, on
+  the processor so it doesn't hold up the camera view. The
   live view draws only the part inside the frame, at the camera's own sharpness, and smaller when the
   computer is slow or while hands shape the frame. Saved pictures are always full size.
 - Pinch settings are the constants near the end of `filters.js`.
@@ -123,9 +133,14 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 - **Hands aren't found in a dim room:** the tracker reads a brightened copy of the picture, and the top right then
   says "dim room". If it still shows 0 hands, turn the screen brightness up or put any lamp in front of you, not behind.
 - **Frame won't start with your hands very close:** the tracker has to see your palms to find your hands.
-  Start with both palms in view, then move closer; the frame keeps following your fingertips.
+  Start with both palms in view, then move closer for a big frame. From there on only your thumbs and index
+  fingers have to be in view. If a frame gets lost up close, move back until your palms show.
+- **A frame appears between fingers of one hand:** it should need two different hands. One hand found twice is ignored
+  (`sameHand` in `closeup.js`), so if it still happens, check that no other hands are in view behind you.
 - **Palm doesn't start the timer:** lower both hands first, then hold one open palm up, fingers
   straight, facing the camera.
+- **Pinch doesn't change the filter with your hands very close:** the camera has to see your palm for a pinch.
+  Move back a little, or use the arrow keys.
 - **Pinch doesn't change the filter:** open your thumb and index finger wide first, then touch the tips
   together for a moment, facing the camera.
 - **Rings or drawings aren't on the faces:** run `python booth/backend/setup.py` again; the people-finding
