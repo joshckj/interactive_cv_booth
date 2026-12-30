@@ -48,7 +48,7 @@ const canvas = (read) => { const c = document.createElement("canvas"); return { 
 const fit = (o, w, h) => { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; } else o.x.clearRect(0, 0, w, h); return o; };
 /* some computers only pretend to have a graphics card and are slower this way, so the first few pictures are timed */
 export const card = { limit: 8, best: Infinity, tries: 0, slow: false };
-let gl = null, at = {}, failed = false, tex = [], reads = 0;
+let gl = null, at = {}, failed = false, tex = [];
 const cut = canvas(), wide = canvas(), small = canvas(), smallWho = canvas(), chip = canvas(), chipSoft = canvas(), curveData = new Uint8Array(1024);
 
 function start() {
@@ -78,10 +78,10 @@ export function edit(photo, part, person, faces, o, tune) {
     fit(cut, w, h).x.drawImage(photo, part.x, part.y, part.w, part.h, 0, 0, w, h);
     const ww = 40, wh = Math.max(4, Math.round(40 * h / w)); fit(wide, ww, wh); wide.x.imageSmoothingQuality = "high"; wide.x.drawImage(cut.c, 0, 0, ww, wh);
     // the light changes slowly, so it is measured on a small copy, every few pictures
-    if (tune.gam === undefined || reads++ % 10 === 0) {
+    if (tune.gam === undefined || (tune.reads = (tune.reads || 0) + 1) % 10 === 1) {
       const sw = 128, sh = Math.max(4, Math.round(128 * h / w)); fit(small, sw, sh).x.drawImage(cut.c, 0, 0, sw, sh); fit(smallWho, sw, sh).x.drawImage(person, 0, 0, sw, sh);
       const m = new Uint8Array(sw * sh), a = smallWho.x.getImageData(0, 0, sw, sh).data; for (let i = 0; i < m.length; i++) m[i] = a[i * 4 + 3];
-      if (tune.noise === undefined || reads % 40 === 1) {                    // noise only shows at the real size
+      if (tune.noise === undefined || tune.reads % 40 === 1) {                    // noise only shows at the real size
         const n = Math.min(128, w, h) & ~1; if (n > 16) { fit(chip, n, n).x.drawImage(cut.c, (w - n) / 2, (h - n) / 2, n, n, 0, 0, n, n); fit(chipSoft, n, n); const half = fit(canvas(), n / 2, n / 2); half.x.drawImage(chip.c, 0, 0, n / 2, n / 2); chipSoft.x.drawImage(half.c, 0, 0, n, n); const got = {}; expose(chipSoft.x.getImageData(0, 0, n, n).data, chip.x.getImageData(0, 0, n, n).data, new Uint8Array(n * n), [], n, n, o, got); tune.noise = tune.noise === undefined ? got.noise : tune.noise + (got.noise - tune.noise) * 0.4; }
       }
       tune.read = { d: small.x.getImageData(0, 0, sw, sh).data, m, sw, sh, faces: faces(sw / part.w) };

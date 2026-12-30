@@ -6,12 +6,27 @@
 const TAU = Math.PI * 2;
 const FONT = "DotGothic16, ui-monospace, Menlo, Consolas, monospace";
 
-/* A flat drawing board stretched over the frame q. Sizes are in units of about 1/100 of the frame's average side: x runs
-   from 0 to b.w and y from 0 to b.h, whatever shape the hands make. */
+/* A flat drawing board in the frame q. Sizes are in units of about 1/100 of the frame's average side: x runs from 0 to b.w and
+   y from 0 to b.h, whatever shape the hands make. Near a side, x and y are the real distance to that side. So a bar is equally
+   thick all along and nothing gets smaller toward a short side: the shape is free, but it never looks tilted in depth (fkyl). */
 function board(c, q, date) {
   const len = q.map((p, i) => Math.hypot(q[(i + 1) % 4].x - p.x, q[(i + 1) % 4].y - p.y)), W = (len[0] + len[2]) / 2, H = (len[1] + len[3]) / 2;
-  const v = Math.max(0.5, Math.min((W + H) / 200, W / 62, H / 46)), b = { c, q, v, w: W / v, h: H / v, date };
-  const at = b.at = (x, y) => { const s = x / b.w, t = y / b.h, m = (k) => (q[0][k] * (1 - s) + q[1][k] * s) * (1 - t) + (q[3][k] * (1 - s) + q[2][k] * s) * t; return { x: m("x"), y: m("y") }; };
+  const lowW = Math.min(len[0], len[2]), lowH = Math.min(len[1], len[3]), even = Math.min((W + H) / 200, W / 62, H / 46);
+  const v = Math.max(0.5, Math.min(even, Math.max(even * 0.55, Math.min(lowW / 50, lowH / 30)))), b = { c, q, v, w: W / v, h: H / v, date };   // smaller trim when a side is short, so it still fits
+  // each side as a line: how far a point lies inside it, in pixels, is x * a + y * b + k
+  const sides = q.map((p, i) => { const n = q[(i + 1) % 4], l = len[i] || 1, a = -(n.y - p.y) / l, d = (n.x - p.x) / l; return [a, d, -(a * p.x + d * p.y)]; });
+  const sine = Math.min(...q.map((p, i) => { const o = q[(i + 3) % 4], n = q[(i + 1) % 4]; return ((p.x - o.x) * (n.y - p.y) - (p.y - o.y) * (n.x - p.x)) / ((len[(i + 3) % 4] * len[i]) || 1); }));
+  const unit = (z) => Math.min(1, Math.max(0, z)), loose = Math.max(unit((26 - lowH / v) / 10), unit((26 - lowW / v) / 10), unit((0.4 - sine) / 0.2));   // a wedge or a dent has no room for even bars: stretch them there
+  // the line at x (or y) of the board: even with the near side for the first 16 units, turning to the far one through the middle
+  const line = (near, far, z, size) => { const edge = Math.min(0.3, 16 / size), s = unit((z / size - edge) / (1 - 2 * edge)), m = s * s * (3 - 2 * s); return [near[0] * (1 - m) - far[0] * m, near[1] * (1 - m) - far[1] * m, (near[2] - z * v) * (1 - m) - (far[2] - (size - z) * v) * m]; };
+  const at = b.at = (x, y) => {
+    const s = x / b.w, t = y / b.h, m = (k) => (q[0][k] * (1 - s) + q[1][k] * s) * (1 - t) + (q[3][k] * (1 - s) + q[2][k] * s) * t, soft = { x: m("x"), y: m("y") };
+    if (loose === 1) return soft;
+    const e = line(sides[3], sides[1], x, b.w), f = line(sides[0], sides[2], y, b.h), det = e[0] * f[1] - e[1] * f[0];
+    if (Math.abs(det) < 0.05) return soft;
+    const px = (e[1] * f[2] - f[1] * e[2]) / det, py = (f[0] * e[2] - e[0] * f[2]) / det;
+    return { x: px + (soft.x - px) * loose, y: py + (soft.y - py) * loose };
+  };
   const path = (pts) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); };
   b.shape = (pts, fill, alpha = 1) => { path(pts.map(([x, y]) => at(x, y))); c.globalAlpha = alpha; c.fillStyle = fill; c.fill(); c.globalAlpha = 1; };
   b.rect = (x, y, w, h, fill, alpha) => b.shape([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill, alpha);
@@ -28,10 +43,10 @@ function board(c, q, date) {
     pts.forEach(([x, y], i) => { const p = at(x, y); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); }); c.closePath();
     c.fillStyle = fill; c.fill("evenodd"); return pts;
   };
-  // draw something small at a point, leaning the way the frame leans there; turn is in quarter turns
+  // draw something small at a point, turned with the side it belongs to but never slanted; turn is in quarter turns
   b.on = (x, y, fn, turn = 0) => {
-    const o = at(x, y), r = at(x + 1, y), d = at(x, y + 1), rx = r.x - o.x, ry = r.y - o.y, dx = d.x - o.x, dy = d.y - o.y, rl = Math.hypot(rx, ry) || 1, dl = Math.hypot(dx, dy) || 1;
-    c.save(); c.transform(rx / rl * v, ry / rl * v, dx / dl * v, dy / dl * v, o.x, o.y); if (turn) c.rotate(turn * TAU / 4); fn(c); c.restore();
+    const o = at(x, y), r = turn % 2 ? at(x, y + 1) : at(x + 1, y), z = Math.atan2(r.y - o.y, r.x - o.x) - (turn % 2 ? TAU / 4 : 0);
+    c.save(); c.translate(o.x, o.y); c.rotate(z + (turn * TAU) / 4); c.scale(v, v); fn(c); c.restore();
   };
   b.text = (x, y, s, size, col, { align = "left", bold = false, turn = 0, alpha = 1 } = {}) => b.on(x, y, () => { c.globalAlpha = alpha; c.fillStyle = c.strokeStyle = col; c.font = `10px ${FONT}`; c.scale(size / 10, size / 10); c.textAlign = align; c.textBaseline = "middle"; c.fillText(s, 0, 0.4); if (bold) { c.lineWidth = 0.55; c.lineJoin = "round"; c.strokeText(s, 0, 0.4); } }, turn);
   b.dot = (x, y, r, fill) => b.on(x, y, () => { c.fillStyle = fill; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); });

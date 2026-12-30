@@ -88,7 +88,7 @@ const TIPS = [4, 8];           // thumb, index
 
 const small = document.createElement("canvas"), sx = small.getContext("2d", { willReadFrequently: true });
 let lostAt = -1e9;             // when a close hand was last given up on
-let mine = [];                 // the two hands being used: {pts, seen, patches, move, carried}
+let mine = [];                 // the hands being used, up to 2, or 4 with two people: {pts, seen, patches, move, carried}
 export const resetHands = () => { mine = []; lostAt = -1e9; };
 /* a hand was lost up close just now and hasn't come back */
 export const tooClose = (now) => mine.filter((m) => !m.hidden).length < 2 && now - lostAt < 3000;
@@ -129,6 +129,11 @@ export function sameHand(a, b) {
 }
 /* the hands the model found, each only once: the bigger one is the real one */
 export const eachOnce = (hands) => hands.filter((h, i) => !hands.some((o, j) => j !== i && (size(o) > size(h) || (size(o) === size(h) && j < i)) && sameHand(h, o)));
+
+/* could a hand the model sees be the one that is being followed, rather than somebody else's? */
+const comesBack = (h, was) => size(h) > 0.5 * size(was) && size(h) < 2 * size(was) && gap(middle(h), middle(was)) < 2 * Math.max(size(h), size(was));
+/* two hands are in use and the model sees another one that is neither of them: somebody else has joined in */
+export const someoneElse = (hands) => { const m = mine.filter((m) => !m.hidden); return m.length > 1 && m.some((o) => o.carried) && hands.some((h) => !m.some((o) => comesBack(h, o.pts) || sameHand(h, o.pts))); };
 
 function grey(source, vw) {
   const h = Math.max(1, Math.round((W * source.height) / source.width));
@@ -188,10 +193,10 @@ function follow(m, pic, now) {
   return true;
 }
 /* put the finder's tips in, and keep what the model itself read for judging a pinch */
-function fixTips(m, h) { m.pts = h.slice(); TIPS.forEach((t, i) => { m.pts[t] = { x: h[t].x + m.fix[i].x, y: h[t].y + m.fix[i].y }; }); m.pts.read = h; m.pts.sig = h.sig; }
+function fixTips(m, h) { m.pts = h.slice(); TIPS.forEach((t, i) => { m.pts[t] = { x: h[t].x + m.fix[i].x, y: h[t].y + m.fix[i].y }; }); m.pts.read = h; m.pts.sig = h.sig; m.pts.side = h.side; }
 /* hands: what the model found (21 points each). source: the camera picture. vw: how wide the hands' own px are.
-   Returns the hands to use, with a dropped one filled in where possible. Call once per reading. */
-export function keepHands(hands, source, now, vw = source.width) {
+   most: how many hands there can be. Returns the hands to use, with a dropped one filled in where possible. Call once per reading. */
+export function keepHands(hands, source, now, vw = source.width, most = 2) {
   const vh = (vw * source.height) / source.width, left = [...hands], asks = [];
   let out = [];
   let pic = null; const look = () => (pic ||= grey(source, vw));
@@ -212,7 +217,9 @@ export function keepHands(hands, source, now, vw = source.width) {
       asks.push({ m, a, b }); out.push(m);
     } else if (m.ready) { const was = m.ready; m.patches ||= was; if (follow(m, look(), now)) { m.last = now; out.push(m); } else { lostAt = now; m.ready = null; } }
   }
-  asks.sort((p, q) => !!p.m.hidden - !!q.m.hidden).splice(2);
+  // two at a time, or it takes too long: whoever was looked at longest ago goes first
+  asks.sort((p, q) => !!p.m.hidden - !!q.m.hidden || (p.m.asked || 0) - (q.m.asked || 0)).splice(2);
+  for (const q of asks) q.m.asked = now;
   if (asks.length) {
     const hoped = asks.map((q) => [q.a, q.b]);
     findTips(asks, source, vw, vh);
@@ -238,16 +245,17 @@ export function keepHands(hands, source, now, vw = source.width) {
   out = out.filter((m) => !finder || !m.carried || now - (m.pairAt ??= now) < ALONE_MS);
   const away = out.filter((m) => m.hidden && now - m.sureAt < AGAIN_MS && now - m.seen < FIND_MS);
   out = out.filter((m) => !m.hidden);
-  // a followed hand that has slid onto a hand that's already there goes. Of two followed ones, the surer stays
+  // a followed hand that has slid onto a hand that's already there goes. Of two followed ones, the one seen last stays
   const real = left.concat(out.filter((m) => !m.carried).map((m) => m.pts));
   out = out.filter((m) => !m.carried || !real.some((h) => sameHand(h, m.pts)));
-  if (out.length > 1 && out.every((m) => m.carried) && sameHand(out[0].pts, out[1].pts)) out.splice(out[0].seen >= out[1].seen ? 1 : 0, 1);
+  out = out.filter((m, i) => !m.carried || !out.some((o, j) => j !== i && o.carried && (o.seen > m.seen || (o.seen === m.seen && j < i)) && sameHand(o.pts, m.pts)));
   // a hand the model really sees always beats one that is only being followed
   for (const h of left) {
-    if (out.length >= 2) { const i = out.findIndex((m) => m.carried && size(h) > 0.5 * size(m.pts)); if (i < 0) continue; out.splice(i, 1); }
+    if (out.length >= most) { const i = out.findIndex((m) => m.carried && size(h) > 0.5 * size(m.pts)); if (i < 0) continue; out.splice(i, 1); }
+    else if (most > 2) { const i = out.findIndex((m) => m.carried && comesBack(h, m.pts)); if (i >= 0) out.splice(i, 1); }
     out.push({ pts: h, times: 1, seen: now, last: now, sureAt: now, move: [{ x: 0, y: 0 }, { x: 0, y: 0 }], patches: null, ready: null, carried: false });
   }
-  mine = out.concat(away.filter((m) => !out.some((o) => sameHand(o.pts, m.pts))).slice(0, 2 - out.length));
+  mine = out.concat(away.filter((m) => !out.some((o) => sameHand(o.pts, m.pts))).slice(0, most - out.length));
   for (const m of mine) {
     if (m.carried) continue;
     const p = m.pts;

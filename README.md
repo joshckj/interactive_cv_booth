@@ -1,6 +1,6 @@
 ﻿# interactive_cv_booth
 
-**Frame Booth** - a single-user, webcam photo booth with a plain white, modern look. You shape a
+**Frame Booth** - a webcam photo booth for one or two people, with a plain white, modern look. You shape a
 four-sided frame with your fingers and hold still to lock it, take a photo inside it, then take a main
 picture with the framed photo in place. Everything runs locally; photos never leave your computer.
 
@@ -36,18 +36,33 @@ buttons and `Space` still work too.
 1. **Place the frame** - there is no frame until you make one. Hold up both hands with thumbs and
    index fingers spread and it appears; lower your hands and it goes away. The tips of your
    thumbs and index fingers are the four corners and the frame follows them, so it can be any shape
-   with four straight sides. For a tall frame, turn your hands sideways and hold one above the other.
+   with four straight sides. The frame always looks flat, like a cut-out: its border has the same thickness on every side, so no side seems nearer. For a tall frame, turn your hands sideways and hold one above the other.
    Moving your hands closer to the camera should make the frame bigger (untested). Hold still for 3 seconds and the frame locks by itself; the outline fills in
    blue while you hold, and moving your hands restarts the 3 seconds. Small boxes mark every fingertip the booth sees, with
-   how sure it is (`SIG`) and how many tips (`ID:TIP`) beside each hand. When it is unsure, the frame stays at its last good place
+   how sure it is (`SIG`) and how many tips (`ID:TIP`) beside each hand. The small number under each box is where that fingertip is, across (`X`) or down (`Y`)
+   the picture. Turn the numbers on or off with *Fingertip numbers* or the `N` key. When it is unsure, the frame stays at its last good place
    for up to about a second (`HOLDING`) instead of jumping. The boxes are never in a photo.
-2. **Photo inside the frame** - the whole camera picture is made smaller until it just fills the
-   locked frame, tilted along with it. It is never stretched and as little as possible is cut off; how much depends on
-   the frame's shape. The room around the frame is dimmed. Move until you look right, then show your palm.
+2. **Photo inside the frame** - on screen the locked frame is a window: it shows exactly the piece of the
+   camera view it covers, with its filter. Show your palm and the countdown runs inside the frame. You then choose
+   what the photo puts in the frame, with the two buttons or the `C` key, also after it has been taken:
+   - *Shrink to fit*: the whole camera picture, made smaller until it just fills the frame and tilted along with it. It is never
+     stretched and as little as possible is cut off; how much depends on the frame's shape.
+   - *Exact crop*: only the piece of the picture behind the frame, at its real size, as you saw it live.
 3. **Main picture** - the big shot. While you pose, the framed photo is shown live in its place;
    after the countdown the combined picture is shown straight away. Click **Save PNG**.
 
-Buttons let you redo a step: *Move the frame*, *Retake inside photo*, *Retake main photo*, or
+### More than one frame
+
+- Once a frame is locked it gets a number, and you can make another one the same way: lower your hands first, or move them somewhere else. There is no fixed limit.
+- Two people can each make a frame at the same time, with their own two hands. Each frame locks when its own hands are still.
+- Two hands make a frame, **one** open palm starts the photos. The photos are taken one after another, frame 1 first, each with
+  its own countdown inside its frame. They wait while somebody is still making a frame.
+- Frames are numbered in the order they lock. Where frames overlap, the later one lies on top.
+- A pinch changes the frame those hands are making. After that it changes the locked frame nearest to the pinch. The `‹` `›` buttons
+  and arrow keys change the frame that was touched last; click a frame to choose it.
+- *Undo last frame* takes back the newest one.
+
+Buttons let you redo a step: *Move the frame*, *Retake inside photo* (all of them if there are several), *Retake main photo*, or
 *Start over*.
 
 **Full screen:** click *Full screen* on the camera picture, or press `F`. Only the camera and the small buttons in
@@ -56,7 +71,7 @@ the corner stay. Press `F` or `Esc` to leave; the timer, filter names and small 
 ### Filters
 
 The picture inside the frame has one of 12 filters, shown live and saved in the final picture; the
-main picture around it is never changed. Each filter has its own
+main picture around it is never changed. Every frame has its own filter. Each filter has its own
 object around it, such as a desktop window, a CD case or a strip of film. The booth first takes a clean photo (the sharpest of a few frames in a
 row), then edits that photo at full size, so the saved picture is clearer than the live view. **Pinch** your thumb and index finger together, then open them, to move to
 the next one. It works while you make the frame (one or both hands, as one change) and in steps 2 and 3,
@@ -87,6 +102,8 @@ If hand tracking is unavailable or you just want precision, set the shape with t
         style.css            white modern UI + background design
         app.js               camera, hand tracking, hold-to-lock, preview, capture flow
         closeup.js           keeps the frame going when hands are too close for the hand tracker
+        cherry-bomb-one.woff2  countdown font (Cherry Bomb One from Google Fonts, SIL Open Font License)
+        pairs.js             sorts the hands into pairs, one pair for each person
         steady.js            holds the frame still while the tracking is unsure
         marks.js             the boxes and readout on the fingertips
         fingers/             finds the five fingertips without the palm: finder.js, its network finder.bin,
@@ -106,8 +123,9 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 ## Tech notes
 
 - Hand tracking: [MediaPipe](https://ai.google.dev/edge/mediapipe) Hand Landmarker (tasks-vision
-  0.10.21), tracking 2 hands, GPU delegate with CPU fallback.
-- The frame is a 4-corner polygon. The inside photo is clipped to it at the same position and size as
+  0.10.21), GPU delegate with CPU fallback. It tracks 2 hands, and looks about twice a second for a second person; only then
+  does it track 4, because that takes longer.
+- The frame is a 4-corner polygon. Its window, CD case and so on are drawn at even distances from its sides (`board` in `filters/windows.js`), without perspective. The inside photo is clipped to it at the same position and size as
   on screen, then cached as a layer reused for the live preview and the final image.
 - Hold-to-lock settings (hold time, how much movement is allowed) are the constants at the top of
   `app.js`. The locked shape is the middle of the last 5 readings, so one bad reading is ignored.

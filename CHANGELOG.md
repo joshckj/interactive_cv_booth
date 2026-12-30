@@ -1,0 +1,51 @@
+# Changes, and why
+
+Add an entry here with every feature update: what changed, why, and anything that was tried and dropped.
+Read "Tried and dropped" before starting something new, so the same thing isn't built twice.
+
+## Tried and dropped
+
+| Idea | Why it was dropped |
+| --- | --- |
+| Frame that snaps to a rectangle (26 Dec) | It followed the hands less well, and we want irregular shapes. |
+| Flat rectangle fitted to the four fingertips (29 Dec) | We want irregular shapes. The frame now keeps any four-sided shape and only its design looks flat. |
+| Live preview of the shrunken photo inside the frame | It felt less real than looking through a life-size window. |
+| Finding hands by skin colour | People of all skin colours may use the booth. |
+| A default frame resting on the screen | A frame should appear only when fingers make one. |
+| Guessing the next hand position to hide lag | Straight-line guesses were further off than not guessing, measured on TokiCam clips. |
+| Finding people on the graphics card | It froze the camera view and the hand tracking, so it runs on the processor. |
+| Tint, shadow or glow outside the frame | The main picture around the frame should stay unchanged. |
+| Always tracking 4 hands | Each reading took about 1.8 times as long in tests, so 4 hands are tracked only when a second person is there. |
+
+## 30 December 2026
+
+**Not tested yet:** this version on our own webcam, or with two real people. The tests used TokiCam footage and
+simulated hands.
+
+- **The live frame is a life-size window** showing exactly what is behind it, and the room is no longer dimmed
+  while posing. Why: the shrunken preview felt less real.
+- **Choose how the photo fills the frame:** *Shrink to fit* (the starting choice) or *Exact crop*, with the
+  buttons or `C`, also after the photo.
+- **X or Y number under each fingertip box**, switched on or off with the checkbox or `N`.
+- **New countdown font**, Cherry Bomb One, with "Pose!" under the number, inside the frame.
+- **The frame design looks flat** on any four-sided shape: even border thickness and text that isn't slanted
+  (`board` in `booth/frontend/filters/windows.js`). Why: the design used to stretch towards the longer side,
+  which looked like depth.
+- **Several frames at once**, also from two people with their own hands (`booth/frontend/pairs.js`). Photos are
+  taken in the order the frames lock, and each frame has its own filter.
+
+Known limits: a hand must show its palm once to be found, and hands can be paired wrongly when people stand close
+together or cross arms.
+
+## 29 December 2026
+
+- **Five-fingertip tracker** (`booth/frontend/fingers/`), which finds the fingertips without the palm. Why: the
+  palm tracker often got turned, close or cut-off hands wrong.
+- **Steadier frame** (`booth/frontend/steady.js`): it stays at its last good place for up to about a second when
+  the tracking is unsure. Why: so it doesn't jump.
+- **Boxes on the fingertips** with a readout (`booth/frontend/marks.js`), and **full screen** (`F`).
+- **Fixed:** a frame could appear between the fingers of one hand. A frame now needs two hands.
+
+## 27 December 2026
+
+- **12 filters**, changed by pinching, plus following hands close to the camera and in dim rooms.

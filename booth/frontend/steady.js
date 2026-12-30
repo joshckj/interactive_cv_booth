@@ -18,8 +18,9 @@ const palmOf = (h) => gap(h[0], h[9]) || 1;
 const turned = (h) => gap(h[5], h[17]) < 0.45 * palmOf(h) || palmOf(h) < 1.1 * gap(h[5], h[17]);
 
 /* hands: 21 points each, as closeup.js returns them. Gives back the hands to build the frame from; one that is being
-   held in place carries .held = true, and .gone = true when it isn't seen at all. Call once per reading. */
-export function steadyHands(hands, now, vw, vh) {
+   held in place carries .held = true, and .gone = true when it isn't seen at all. .src is the hand as it came in.
+   most: how many hands there can be. Call once per reading. */
+export function steadyHands(hands, now, vw, vh, most = 2) {
   const left = [...hands], out = [];
   // each hand goes with the one it was: the pairing with the least movement
   const far = (m, h) => TIPS.reduce((s, t) => s + gap(m.pts[t], h[t]), 0) + gap(m.pts[9], h[9]);
@@ -40,15 +41,15 @@ export function steadyHands(hands, now, vw, vh) {
         pts[t] = { x: was.x + dx, y: was.y + dy }; held = true;           // stays on the hand, where it was
       });
       m.speed += (Math.hypot(h[9].x - m.palm.x, h[9].y - m.palm.y) / vw / dt - m.speed) * 0.4;
-      pts.followed = h.followed; pts.sig = h.sig; pts.tips = h.tips; pts.held = held || h.held;
+      pts.followed = h.followed; pts.sig = h.sig; pts.tips = h.tips; pts.held = held || h.held; pts.side = h.side; pts.src = h;
       Object.assign(m, { pts, palm: h[9], followed: h.followed, at: now, seen: now, times: m.times + 1, hard: hard(h, vw, vh) });
       out.push(m);
     } else if (m.times > 4 && m.speed < LEAVING && now - m.seen < (m.hard ? KEEP_MS : KEEP_SHORT_MS)) {
       const pts = m.pts.slice(); pts.held = pts.gone = true; pts.sig = m.pts.sig; pts.tips = m.pts.tips; pts.followed = m.followed; m.pts = pts; m.at = now; out.push(m);
     }
   }
-  for (const h of left) if (out.filter((m) => !m.pts.held || got.has(m)).length < 2) {
-    if (out.length >= 2) out.splice(out.findIndex((m) => !got.has(m)), 1);            // a real hand takes the place of a held one
+  for (const h of left) if (out.filter((m) => !m.pts.held || got.has(m)).length < most) {
+    if (out.length >= most) out.splice(out.findIndex((m) => !got.has(m)), 1);            // a real hand takes the place of a held one
     out.push({ pts: h, palm: h[9], followed: h.followed, at: now, seen: now, times: 1, speed: 0, hard: hard(h, vw, vh), leap: [null, null], id: nextId = nextId % 999 + 37 });
   }
   kept = out;
