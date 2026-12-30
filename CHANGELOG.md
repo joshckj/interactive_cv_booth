@@ -43,6 +43,12 @@ less often to reduce camera pauses, so a second person can take longer to appear
 - **Less frequent four-hand searches:** the slower search now has a longer minimum interval and backoff. Why: it was adding visible pauses while the faster two-hand tracker was running. A second person can take longer to appear as a result.
 - **Not webcam-verified:** the changes still need a two-person webcam check, especially with people standing close or crossing arms.
 
+### Manual frame photos and locked filters
+
+- **Each frame photo now waits for its own open-palm trigger.** After one inside photo, the booth waits for the next palm before starting the next countdown. Why: people need time to choose their pose between frames.
+- **A locked frame keeps its filter.** Pinches and filter buttons only change a frame while it is still being shaped. Why: pinches from a new frame could otherwise select an already locked frame.
+- **These changes have not been tested on a webcam.** The current check covers JavaScript syntax and the hand-pairing rules only.
+
 ## 29 December 2026
 
 - **Five-fingertip tracker** (`booth/frontend/fingers/`), which finds the fingertips without the palm. Why: the

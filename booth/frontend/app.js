@@ -20,6 +20,8 @@ const state = {
                       //   box: 4 corners [{x,y}] (clockwise), video px. look: its filter. photo: clean, mirrored, full size
                       //   layer: full-size canvas with only that photo in its frame, with the filter and border
   shot: -1,           // the frame whose photo is being taken
+  insideIndex: 0,     // next frame waiting for its own palm-triggered photo
+  insideWork: [],     // filter refinements that can finish while the next pose is prepared
   layer: null,        // the layers of all frames on top of each other
   photo3: null,       // main photo without the frames drawn on it
   final: null,        // main photo with them
@@ -61,7 +63,6 @@ const newMaker = () => ({
 });
 /* the frames being made right now */
 const making = () => state.makers.filter((m) => m.q);
-const loosePinch = newPinch();                             // of the hands that aren't making a frame
 let landmarker = null, crowd = null, lastVideoTime = -1;
 
 /* The picture the hands were last read from. Step 1 shows this one, not the newer live video, so the corners sit on
@@ -323,7 +324,8 @@ function palmHint(now) {
   if (state.draft) return "Press Lock frame here to keep this frame too";
   if (!palm.armed && now - palm.clearAt < 100) return "Lower your hands first, then show your palm";
   if (palm.from) return "Keep your palm up…";
-  return state.step === 2 && state.frames.length > 1 ? `${state.frames.length} frames locked. Make another, or show one open palm for the photos` : HINTS[state.step];
+  if (state.step === 2 && state.insideIndex > 0 && state.insideIndex < state.frames.length) return `Frame ${state.insideIndex} is done. Show one open palm when you're ready for frame ${state.insideIndex + 1}.`;
+  return state.step === 2 && state.frames.length > 1 ? `${state.frames.length} frames locked. Make another, or show one open palm to start the photos` : HINTS[state.step];
 }
 
 /* ---------- drawing ---------- */
@@ -469,17 +471,10 @@ function draw() {
   }
   if (step === 2 || step === 3) drawPalm(ctx, now);
 }
-/* a pinch changes the frame those hands are making. Hands that aren't making one change the locked frame they are nearest to */
+/* A pinch changes only a frame that is still being shaped. Locked frames keep their chosen filter. */
 function readPinches(now) {
   const live = (m) => (m.hands || []).filter((h) => !h.gone).map((h) => h.src || h);
-  for (const m of state.makers) if (pinched(m.pinch, live(m), isPinch, now)) { const f = m.q ? m : nearestFrame(live(m)); if (f) { changeFilter(1, f); resetHold(m); } }
-  const loose = state.step < 3 ? single(state.steady).filter((h) => !h.gone).map((h) => h.src || h) : state.hands;
-  if (pinched(loosePinch, loose, isPinch, now)) { const f = nearestFrame(loose); if (f) changeFilter(1, f); }
-}
-function nearestFrame(hands) {
-  const h = hands.filter(isPinch)[0] || hands[0]; if (!h) return null;
-  const far = (f) => (inPoly(h[8], f.box) ? 0 : Math.min(dist(h[8], centroid(f.box)), ...f.box.map((p) => dist(h[8], p))));
-  return state.frames.reduce((a, f) => (!a || far(f) < far(a) || (far(f) === 0 && far(a) === 0) ? f : a), null);
+  for (const m of state.makers) if (pinched(m.pinch, live(m), isPinch, now) && m.q) { changeFilter(1, m); resetHold(m); }
 }
 
 function loop() {
@@ -607,22 +602,29 @@ function showPlaces() {
 function showInsides() {
   $("insides").replaceChildren(...state.frames.filter((f) => f.layer).map((f, i) => Object.assign(document.createElement("img"), { alt: `Photo inside frame ${i + 1}`, src: cutOut(f.layer, f.box).toDataURL("image/png") })));
 }
-/* decides WHAT goes in the frames: one photo after another, from the first frame that was made to the last */
+/* Take one frame photo per call. After each photo, wait for another palm before starting the next countdown. */
 async function takeInside() {
+  const i = state.insideIndex;
+  if (i >= state.frames.length) return;
   state.busy = true; state.draft = null; refreshUI();
-  const work = [], all = state.frames.length;
-  for (const [i, f] of state.frames.entries()) {
-    state.shot = i;
-    setHint(all > 1 ? `Photo ${i + 1} of ${all}: get inside frame ${i + 1}…` : "Get inside the frame…");
-    await countdown();
-    const photo = await bestShot(), look = f.look;   // a clean photo; the filter is an edit made on it afterwards
-    // the people in it are looked for while the next countdown runs
-    work.push(study(photo, look).then(() => look !== f.look && study(photo, f.look)).catch(() => {}).then(() => { f.photo = photo; f.layer = renderLayer(photo, f.box, f.look); }));
+  const f = state.frames[i], all = state.frames.length;
+  state.shot = i;
+  setHint(all > 1 ? `Photo ${i + 1} of ${all}: get inside frame ${i + 1}…` : "Get inside the frame…");
+  await countdown();
+  const photo = await bestShot(), look = f.look;   // a clean photo; the filter is an edit made on it afterwards
+  f.photo = photo; f.layer = renderLayer(photo, f.box, f.look);
+  state.insideWork.push(study(photo, look).catch(() => {}).then(() => {
+    if (f.photo === photo && f.look === look) f.layer = renderLayer(photo, f.box, f.look);
+  }));
+  state.shot = -1; state.insideIndex++;
+  if (state.insideIndex < state.frames.length) {
+    state.busy = false; refreshUI();
+    setHint(`Frame ${i + 1} is done. Show one open palm when you're ready for frame ${i + 2}.`);
+    return;
   }
-  state.shot = -1;
-  await Promise.all(work);
+  await Promise.all(state.insideWork);
   state.layer = stackLayers(); showInsides();
-  state.step = 3; state.busy = false; refreshUI();
+  state.step = 3; state.busy = false; state.insideWork = []; refreshUI();
 }
 async function takePhoto3() {                 // the main picture, with the framed photo in place
   state.busy = true; refreshUI();
@@ -639,11 +641,13 @@ async function takePhoto3() {                 // the main picture, with the fram
 
 /* ---------- filters ---------- */
 /* the frame the buttons change: the one touched last, or the newest */
-const chosen = () => { const all = [...state.frames, ...making(), state.draft].filter(Boolean); return all.includes(state.chosen) ? state.chosen : all.at(-1); };
+const chosen = () => { const all = [...state.frames, ...state.makers, state.draft].filter(Boolean); return all.includes(state.chosen) ? state.chosen : all.at(-1); };
 function showFilter() {
   const f = chosen(), look = f ? f.look : state.look, n = state.frames.length > 1 ? state.frames.indexOf(f) + 1 : 0;
   $("filter-name").textContent = FILTERS[look].name;
-  $("filter-count").textContent = `${n ? `Frame ${n} · ` : ""}${look + 1} of ${FILTERS.length}`;
+  const fixed = !!f && state.frames.includes(f);
+  $("filter-count").textContent = `${n > 0 ? `Frame ${n} · ` : ""}${look + 1} of ${FILTERS.length}${fixed ? " · locked" : ""}`;
+  $("filter-prev").disabled = $("filter-next").disabled = fixed;
 }
 /* put the filters on the photos already taken, always starting from the clean ones */
 function refilter(list = state.frames) {
@@ -658,6 +662,7 @@ function refilter(list = state.frames) {
   $("img-3").src = state.final.toDataURL("image/png");
 }
 function changeFilter(by, f = chosen()) {
+  if (f && state.frames.includes(f)) return;
   state.look = stepLook(f ? f.look : state.look, by);
   if (f) { f.look = state.look; state.chosen = f; }
   showFilter();
@@ -681,11 +686,11 @@ let mainLocks = null;
 const locks = () => state.step === 1 || (state.step === 2 && !!(making().length || state.draft));
 function labelMain() {
   mainLocks = locks();
-  $("btn-main").textContent = ["", "Lock frame here", mainLocks ? "Lock frame here" : state.frames.length > 1 ? "Take inside photos" : "Take inside photo", "Take main photo", "Start over"][state.step];
+  $("btn-main").textContent = ["", "Lock frame here", mainLocks ? "Lock frame here" : state.insideIndex > 0 ? "Take next inside photo" : state.frames.length > 1 ? "Take inside photos" : "Take inside photo", "Take main photo", "Start over"][state.step];
 }
 /* rest: a new step begins, so hands on their way down shouldn't count as pinches */
 function refreshUI(rest = true) {
-  resetPalm(); resetPinch(loosePinch, 1);
+  resetPalm();
   if (rest) for (const m of state.makers) resetPinch(m.pinch, 1);
   const { step, busy } = state;
   document.querySelectorAll("#steps li").forEach((li) => {
@@ -705,7 +710,7 @@ function refreshUI(rest = true) {
   $("fits").hidden = step === 1;               // only once the frame is locked
   if (!busy) setHint(HINTS[step]);
 }
-function startOver() { Object.assign(state, { step: 1, photo3: null, final: null, layer: null, frames: [], draft: null, chosen: null }); forgetHands(); refreshUI(); }
+function startOver() { Object.assign(state, { step: 1, photo3: null, final: null, layer: null, frames: [], draft: null, chosen: null, insideIndex: 0, insideWork: [] }); forgetHands(); refreshUI(); }
 $("btn-main").onclick = () => {
   if (state.busy || !state.stream) return;
   const ready = [...making(), state.draft].filter(Boolean);
@@ -720,7 +725,7 @@ $("btn-back").onclick = () => {
     if (f.byMouse) state.draft = { q: f.box, look: f.look, view: f.view };
     if (state.frames.length) showPlaces(); else state.step = 1;
   } else state.step -= 1;
-  if (state.step === 2) { for (const f of state.frames) f.photo = f.layer = null; state.layer = null; }
+  if (state.step === 2) { for (const f of state.frames) f.photo = f.layer = null; state.layer = null; state.insideIndex = 0; state.insideWork = []; }
   refreshUI();
 };
 $("save").onclick = $("btn-save").onclick = (e) => {

@@ -15,14 +15,14 @@ This is a work in progress. Known problems right now:
 
 ## Backlog
 
-Ideas for later, not started:
+Ideas for later; checked items are completed:
 
 - [ ] Make the booth produce a virtual photo booth picture strip.
 - [ ] Improve the quality of the filter frames and their designs.
 - [ ] Improve the countdown font.
-- [ ] Test multiple people creating frames as once
-- [ ] pinching after locking frames may cause frame filter to swap, frame filter should be locked after frame is fixed
-- [ ] After hand is put up to take frame photo, all frames take photos immediately one after the other which doesnt allow the user to have breaks to decide their poses. 
+- [ ] Test multiple people creating frames at once.
+- [x] Keep a locked frame's filter unchanged while another frame is shaped.
+- [x] Wait for an open palm before each inside-frame photo.
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -68,11 +68,9 @@ buttons and `Space` still work too.
 
 - Once a frame is locked it gets a number, and you can make another one the same way: lower your hands first, or move them somewhere else. There is no fixed limit.
 - Two people can each make a frame at the same time, with their own two hands. Pairing rejects confidently same-side hands and waits when two assignments look equally likely, rather than guessing and joining people. Each frame locks when its own hands are still.
-- Two hands make a frame, **one** open palm starts the photos. The photos are taken one after another, frame 1 first, each with
-  its own countdown inside its frame. They wait while somebody is still making a frame.
+- Two hands make a frame, **one** open palm starts the first photo. After each photo, show an open palm again when you're ready for the next frame; it will not start its countdown by itself. You can take a moment to choose your pose. The main button also starts the next photo.
 - Frames are numbered in the order they lock. Where frames overlap, the later one lies on top.
-- A pinch changes the frame those hands are making. After that it changes the locked frame nearest to the pinch. The `‹` `›` buttons
-  and arrow keys change the frame that was touched last; click a frame to choose it.
+- A pinch changes the filter only while those hands are shaping a frame. After a frame locks, its filter and the filter buttons are locked too.
 - *Undo last frame* takes back the newest one.
 
 If two people stand close or cross arms, frame creation may pause while the booth tries to tell their hands apart. The slower four-hand search runs less often to reduce camera pauses, so a second person can take longer to be detected.
@@ -86,12 +84,13 @@ the corner stay. Press `F` or `Esc` to leave; the timer, filter names and small 
 ### Filters
 
 The picture inside the frame has one of 12 filters, shown live and saved in the final picture; the
-main picture around it is never changed. Every frame has its own filter. Each filter has its own
-object around it, such as a desktop window, a CD case or a strip of film. The booth first takes a clean photo (the sharpest of a few frames in a
-row), then edits that photo at full size, so the saved picture is clearer than the live view. **Pinch** your thumb and index finger together, then open them, to move to
-the next one. It works while you make the frame (one or both hands, as one change) and in steps 2 and 3,
-but not during a countdown. Pinching restarts the 3-second hold. The `‹` `›` buttons and the left and right
-arrow keys do the same, and also change the finished picture.
+main picture around it is never changed. Every frame has its own filter, which is chosen while shaping
+that frame and stays locked after the frame is fixed. Each filter has its own object around it, such as a
+desktop window, a CD case or a strip of film. The booth first takes a clean photo (the sharpest of a few
+frames in a row), then edits that photo at full size, so the saved picture is clearer than the live view.
+**Pinch** your thumb and index finger together, then open them, to move to the next filter while you shape
+the frame. Pinching restarts the 3-second hold. The `‹` `›` buttons also change the filter of the frame
+currently being shaped.
 
 ### Mouse fallback (step 1)
 
@@ -174,7 +173,7 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 - **Palm doesn't start the timer:** lower both hands first, then hold one open palm up, fingers
   straight, facing the camera.
 - **Pinch doesn't change the filter with your hands very close:** the camera has to see your palm for a pinch.
-  Move back a little, or use the arrow keys.
+  Move back a little, or use the filter buttons while shaping the frame.
 - **Pinch doesn't change the filter:** open your thumb and index finger wide first, then touch the tips
   together for a moment, facing the camera.
 - **Rings or drawings aren't on the faces:** run `python booth/backend/setup.py` again; the people-finding
