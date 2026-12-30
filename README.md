@@ -8,22 +8,14 @@ picture with the framed photo in place. Everything runs locally; photos never le
 
 This is a work in progress. Known problems right now:
 
-- **Picture quality is bad.**
-- **Frame quality is poor.**
+- **Image and filter quality need work.** See [BACKLOG.md](BACKLOG.md) for the specific clarity and resolution issues.
 - **Two-person tracking still needs validation after the latest fixes.** Earlier webcam use showed lag
   and cross-person hand pairing; the cautious pairing and slower search have not been retested on a webcam.
   The closer-camera bigger-frame behavior also still needs checking.
 
 ## Backlog
 
-Ideas for later, not started:
-
-- [ ] Make the booth produce a virtual photo booth picture strip.
-- [ ] Improve the quality of the filter frames and their designs.
-- [ ] Improve the countdown font.
-- [ ] Test two-person tracking and lag with real webcam users.
-- [ ] Improve saved photo quality and low-light consistency.
-- [ ] Add clearer on-screen guidance for frame setup and posing.
+Open work and the filter-quality requirements are tracked in [BACKLOG.md](BACKLOG.md). Completed changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 

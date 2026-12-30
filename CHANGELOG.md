@@ -52,7 +52,8 @@ less often to reduce camera pauses, so a second person can take longer to appear
 ### TokiCam comparison and backlog review
 
 - **Removed the completed filter-lock and between-photo-wait items from the README backlog.** Both behaviors are implemented above.
-- **Added saved-photo quality and clearer setup/posing guidance to the backlog.** The TokiCam clips show a portrait poster-like finished presentation and short visual tips; the current booth still has a plain composite output and mostly text guidance. The photo-strip, filter-design, countdown-font, and two-person webcam-test items remain open.
+- **Moved the open work to `BACKLOG.md` and linked it from the README.** The checklist now distinguishes saved-image detail from filter-window clarity, and records the request to make the window look clear rather than fogged. Why: “poor filter quality” was too broad to guide a useful change.
+- **Added saved-photo quality and clearer setup/posing guidance.** The TokiCam clips show a portrait poster-like finished presentation and short visual tips; the current booth still has a plain composite output and mostly text guidance.
 
 ## 29 December 2026
 
