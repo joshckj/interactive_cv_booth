@@ -20,6 +20,9 @@ Ideas for later, not started:
 - [ ] Make the booth produce a virtual photo booth picture strip.
 - [ ] Improve the quality of the filter frames and their designs.
 - [ ] Improve the countdown font.
+- [ ] Test multiple people creating frames as once
+- [ ] pinching after locking frames may cause frame filter to swap, frame filter should be locked after frame is fixed
+- [ ] After hand is put up to take frame photo, all frames take photos immediately one after the other which doesnt allow the user to have breaks to decide their poses. 
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 
