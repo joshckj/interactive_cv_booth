@@ -6,9 +6,11 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
 
 - [ ] Make the booth produce a virtual photo booth picture strip with a cohesive portrait/poster layout.
 - [ ] Improve saved-photo detail and low-light consistency. Keep the source image clear unless a filter intentionally gives it an aged look.
+- [ ] Raise the live filtered preview resolution while keeping hand tracking responsive. Current per-frame pixel caps and CPU fallback sampling make the image inside a frame look soft; saved photos are rendered separately at the camera source size.
 
 ## Filters and frame design
 
+- [ ] Make the general filter window feel clear. The current preview still looks soft; investigate preview resolution and any remaining haze separately from the blue color.
 - [ ] Improve the variety and finish of the filter frame designs.
 
 ## Interaction and reliability
@@ -21,6 +23,5 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
 
 - Locked frame filters stay fixed while a new frame is shaped.
 - After an inside-frame photo, the booth waits for another open palm before starting the next frame’s countdown.
-- The shared dreamy filters keep the underlying photo clear, and Starlight uses fewer, softer natural light glints instead of a ring of cartoon diamonds. Dedicated vintage looks remain intentionally aged.
 
 These two items were removed from the active backlog after implementation. See [CHANGELOG.md](CHANGELOG.md) for why they changed.

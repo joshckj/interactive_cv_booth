@@ -19,6 +19,8 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 
 ## 30 December 2026
 
+- **Follow-up: restore Starlight's diamonds and raise live preview detail** (`booth/frontend/filters/frames.js`, `booth/frontend/filters.js`). The first clarity pass did not solve the perceived low resolution, and the user preferred the original diamonds. The diamond ring is restored. The live GPU budget is raised from 150k to 450k pixels, with the existing frame-time feedback still lowering it on slower devices; the CPU fallback sample width is raised from 360/520 to 720. This affects the live preview path; saved frames already render from the captured camera canvas at its source dimensions. Reopened the clear-window and live-preview quality backlog items pending a webcam check.
+
 - **Clearer cute filters and more natural Starlight glints** (`booth/frontend/filters/frames.js`). Why: the shared dreamy recipe added blur and strong fading across the photo, making the window feel fogged; Starlight's evenly spaced diamond ring read as cartoon decoration. The cute looks now retain more source detail while keeping their colour grades. Starlight keeps its blue palette, uses sparse soft glints with only a rare faint diffraction ray, and has less wash and bloom. Vintage looks are unchanged. The corresponding clear-window and realistic-star backlog items are complete.
 
 **Tracking follow-up not tested yet:** the changes below still need a two-person webcam check. Earlier behavior was tested with TokiCam footage and simulated hands.

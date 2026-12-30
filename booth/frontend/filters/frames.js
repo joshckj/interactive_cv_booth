@@ -197,22 +197,11 @@ const dreamy = (shadow, high, mid, amount) => ({ con: .02, sat: .8, sharp: 1, cl
 
 const FRAMES = [
 /* ---------- cute: almost the original photo, a light colour behind, and one princess's symbol as a halo ---------- */
-{ id: "starlight", set: "cute", name: "Starlight", look: "Talia's clear blue light, with a few natural icy glints around each person.", pose: "Lower your eyes and let your arms fall, as if you're floating.",
-  draw(k) { const { c, u, t } = k; k.develop(dreamy("#2f58b8", "#dcebff", "#8fb4f2", .34));
-    k.behind({ tint: "#5584e2", wash: .055, halo: "#a9cdff", haloA: .11, shine: ["#5f9dff", .28, "#a9d2ff"], ink: "#2f64d0", inkA: .34, res: 1,
-      near: (x) => {
-        const glint = (X, Y, radius, strength, rays = false) => {
-          const r = radius, pulse = .78 + Math.abs(Math.sin(t * .75 + X * .013 + Y * .017)) * .22;
-          const g = x.createRadialGradient(X, Y, 0, X, Y, r * 3.2);
-          g.addColorStop(0, `rgba(255,255,255,${strength * pulse})`); g.addColorStop(.14, `rgba(235,246,255,${strength * pulse * .55})`); g.addColorStop(1, "rgba(225,240,255,0)");
-          x.fillStyle = g; x.beginPath(); x.arc(X, Y, r * 3.2, 0, TAU); x.fill();
-          x.fillStyle = `rgba(255,255,255,${strength * pulse})`; x.beginPath(); x.arc(X, Y, Math.max(.7, r * .22), 0, TAU); x.fill();
-          if (rays) { x.save(); x.translate(X, Y); x.rotate(X * .03 + Y * .02); x.globalAlpha = strength * pulse * .3; x.fillStyle = "#fff"; x.fillRect(-r * 1.5, -Math.max(.45, r * .035), r * 3, Math.max(.9, r * .07)); x.fillRect(-Math.max(.45, r * .035), -r * .8, Math.max(.9, r * .07), r * 1.6); x.restore(); }
-        };
-        k.halos(x, (x, person) => { for (let i = 0; i < 5; i++) { const a = (i * 2.399 + person * 1.17) % TAU, radius = .92 + rnd(i + person * 17) * .3; glint(Math.cos(a) * radius, Math.sin(a) * radius, .075 + rnd(i + 31) * .045, .48 + rnd(i + 61) * .22, i === 1 && rnd(person + 7) > .5); } });
-        for (let i = 0; i < 9; i++) { const p = k.at(rnd(i + 300), .08 + rnd(i + 390) * .78); glint(p.x, p.y, u * (.2 + rnd(i + 480) * .12), .2 + rnd(i + 570) * .18, i === 3); }
-      } });
-    k.frame({ glow: .1 }); } },
+{ id: "starlight", set: "cute", name: "Starlight", look: "Talia's diamonds on clear blue. Everyone in the frame gets their own circle of icy, almost white diamonds, which follows their head even in side profile.", pose: "Lower your eyes and let your arms fall, as if you're floating.",
+  draw(k) { const { u, t } = k; k.develop(dreamy("#2f58b8", "#dcebff", "#8fb4f2", .34)); const n = 24;
+    k.behind({ tint: "#5584e2", wash: .16, halo: "#a9cdff", haloA: .22, shine: ["#5f9dff", .75, "#a9d2ff"], ink: "#2f64d0", inkA: .6, res: 1,
+      near: (x) => { x.fillStyle = "#fff"; k.halos(x, (x, m) => { x.fillStyle = "#e2f1ff"; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU; const z = .165 * (1 + Math.sin(t * 1.2 - i / n * TAU * 2 + m) * .1); x.save(); x.translate(Math.cos(a) * 1.6, Math.sin(a) * 1.6); x.scale(.72, 1); starPath(x, z, .36); x.fill(); x.restore(); } }); x.fillStyle = "#fff"; for (let i = 0; i < 18; i++) { const p = k.at(rnd(i), rnd(i + 90) * .8); x.globalAlpha = .3 + .4 * Math.abs(Math.sin(t * .7 + i)); x.beginPath(); x.arc(p.x, p.y, u * (.25 + rnd(i + 5) * .35), 0, TAU); x.fill(); } x.globalAlpha = 1; } });
+    k.frame({ glow: .32 }); } },
 { id: "fairy-garden", set: "cute", name: "Fairy garden", look: "Lyna's magic. Soft garden light fills the space behind you, with a few glowing petals drifting past.", pose: "Turn one shoulder forward and look back over it.",
   draw(k) { const { u, t } = k; k.develop(dreamy("#1f6b4c", "#fff4bf", "#a8d98c", .34));
     const petal = (x, r) => { x.beginPath(); x.moveTo(0, -r); x.bezierCurveTo(r * .75, -r * .25, r * .5, r * .55, 0, r); x.bezierCurveTo(-r * .5, r * .55, -r * .75, -r * .25, 0, -r); };
