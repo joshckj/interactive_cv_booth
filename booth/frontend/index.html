@@ -38,35 +38,51 @@
           <p id="empty-note">Your camera stays on this computer.</p>
         </div>
         <div class="hint" id="hint" hidden></div>
+        <div class="filter-tag" id="filter-tag"></div>
+        <button class="btn full-btn" id="btn-full">Full screen</button>
       </div>
     </section>
 
     <aside class="panel">
       <ol class="steps" id="steps">
-        <li data-step="1"><b>1</b><div><h3>Place the box</h3><p>Make a 4-sided shape with your fingers (any angle!) where you want it in the final picture. Photo 1 locks it in.</p></div></li>
-        <li data-step="2"><b>2</b><div><h3>Fill the box</h3><p>Photo 2 is what goes inside the box.</p></div></li>
-        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Photo 3 is the big shot, with photo 2 sitting in your box.</p></div></li>
+        <li data-step="1"><b>1</b><div><h3>Place the frame</h3><p>Hold up both hands and a frame appears between them. The tips of your thumbs and index fingers are the 4 corners, so you can make any shape. Hold still for 3 seconds to lock it. Two people can each make one at the same time.</p></div></li>
+        <li data-step="2"><b>2</b><div><h3>Photos inside the frames</h3><p>Make more frames if you like. Then show one open palm: the photos are taken one after another, from frame 1 to the last. Pick Shrink to fit for the whole picture in the frame, or Exact crop for just the piece behind it.</p></div></li>
+        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>The big shot, with your framed photos in place. Show your palm again to take it.</p></div></li>
       </ol>
 
       <div class="actions">
-        <button class="btn primary" id="btn-main" disabled>Take photo 1</button>
-        <button class="btn" id="btn-back" hidden>Retake photo 1</button>
+        <button class="btn primary" id="btn-main" disabled>Lock frame here</button>
+        <button class="btn" id="btn-back" hidden>Move the frame</button>
+        <button class="btn" id="btn-save" hidden>Save PNG</button>
+      </div>
+
+      <div class="fits" id="fits" role="group" aria-label="Picture in the frame" hidden>
+        <button class="btn" id="fit-fit" aria-pressed="true">Shrink to fit</button>
+        <button class="btn" id="fit-crop" aria-pressed="false">Exact crop</button>
+      </div>
+
+      <div class="filter">
+        <button class="btn" id="filter-prev" aria-label="Previous filter">‹</button>
+        <div><b id="filter-name"></b><span id="filter-count"></span></div>
+        <button class="btn" id="filter-next" aria-label="Next filter">›</button>
       </div>
 
       <label class="timer">Timer
         <select id="timer"><option>3</option><option selected>5</option><option>8</option></select> seconds
       </label>
 
+      <label class="timer"><input type="checkbox" id="numbers" checked> Fingertip numbers</label>
+
       <div class="cards">
-        <figure class="card" id="card-1" hidden><img id="img-1" alt="Photo 1"><figcaption>1 · Box</figcaption></figure>
-        <figure class="card" id="card-2" hidden><img id="img-2" alt="Photo 2"><figcaption>2 · Inside</figcaption></figure>
+        <figure class="card" id="card-1" hidden><img id="img-1" alt="Where the frame was locked"><figcaption>1 · Frame</figcaption></figure>
+        <figure class="card" id="card-2" hidden><div id="insides"></div><figcaption>2 · Inside</figcaption></figure>
         <figure class="card wide" id="card-3" hidden>
           <img id="img-3" alt="Final">
           <figcaption>Final <a id="save" class="link" href="#">Save PNG</a></figcaption>
         </figure>
       </div>
 
-      <p class="tip">Tip: in step 1, the thumb and index tips of both hands are the 4 corners. Or use the mouse: drag a corner to reshape, drag inside to move, drag outside to draw, scroll to resize. <kbd>Space</kbd> = main button.</p>
+      <p class="tip">Tip: for a tall frame, turn your hands sideways and hold one above the other. For a bigger one, move closer to the camera. Or use the mouse: drag to draw a frame, drag a corner to reshape it, drag inside to move it, scroll to resize, then click <b>Lock frame here</b>. Every frame has its own filter: pinch your thumb and index finger together to change it, or use the <kbd>←</kbd> <kbd>→</kbd> keys. With several frames, click one to choose which the buttons change. <kbd>Space</kbd> = main button, <kbd>F</kbd> = full screen, <kbd>N</kbd> = fingertip numbers, <kbd>C</kbd> = shrink to fit or exact crop.</p>
     </aside>
   </main>
 </div>

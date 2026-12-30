@@ -1,4 +1,4 @@
-"""One-time download of the hand-tracking files (MediaPipe) into booth/frontend/vendor
+"""One-time download of the hand-tracking and people-finding files (MediaPipe) into booth/frontend/vendor
 so the booth runs fully from localhost afterwards. Run via `make setup` (make up does it for you)."""
 import os
 import sys
@@ -6,7 +6,8 @@ import urllib.request
 
 VERSION = "0.10.21"
 NPM = f"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@{VERSION}/"
-MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+MODELS = "https://storage.googleapis.com/mediapipe-models/"
+MODEL = MODELS + "hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 
 FILES = {
     "vision_bundle.mjs": NPM + "vision_bundle.mjs",
@@ -15,6 +16,9 @@ FILES = {
     "wasm/vision_wasm_nosimd_internal.js": NPM + "wasm/vision_wasm_nosimd_internal.js",
     "wasm/vision_wasm_nosimd_internal.wasm": NPM + "wasm/vision_wasm_nosimd_internal.wasm",
     "hand_landmarker.task": MODEL,
+    # used by the filters: cutting people out of the picture, and finding eyes and mouths for Cat doodle
+    "selfie_multiclass.tflite": MODELS + "image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite",
+    "face_landmarker.task": MODELS + "face_landmarker/face_landmarker/float16/1/face_landmarker.task",
 }
 
 vendor = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "vendor")
