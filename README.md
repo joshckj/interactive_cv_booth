@@ -13,6 +13,16 @@ This is a work in progress. Known problems right now:
 - **The updated hand tracking has not been tested yet.** Moving your hands closer to the camera should
   let you make a bigger frame, but this is still untested.
 
+## Backlog
+
+Ideas for later, not started:
+
+- [ ] Make the booth produce a virtual photo booth picture strip.
+- [ ] Improve the quality of the filter frames and their designs.
+- [ ] Improve the countdown font.
+
+What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Quick start
 
     make up              # http://localhost:8000, opens your browser, Ctrl+C to stop
@@ -93,6 +103,7 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 ## Project layout
 
     Makefile                 make up / setup / help
+    CHANGELOG.md             what changed, why, and what was dropped
     booth/
       backend/
         serve.py             tiny localhost static server (binds 127.0.0.1, opens the browser)
