@@ -19,6 +19,8 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 
 ## 30 December 2026
 
+- **Clearer cute filters and more natural Starlight glints** (`booth/frontend/filters/frames.js`). Why: the shared dreamy recipe added blur and strong fading across the photo, making the window feel fogged; Starlight's evenly spaced diamond ring read as cartoon decoration. The cute looks now retain more source detail while keeping their colour grades. Starlight keeps its blue palette, uses sparse soft glints with only a rare faint diffraction ray, and has less wash and bloom. Vintage looks are unchanged. The corresponding clear-window and realistic-star backlog items are complete.
+
 **Tracking follow-up not tested yet:** the changes below still need a two-person webcam check. Earlier behavior was tested with TokiCam footage and simulated hands.
 
 - **The live frame is a life-size window** showing exactly what is behind it, and the room is no longer dimmed

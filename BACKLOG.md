@@ -9,8 +9,6 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
 
 ## Filters and frame design
 
-- [ ] Make the general filter window feel like a clear window. The current example reads as fogged or diffused glass and softens the picture behind it; the problem is the hazy treatment, not the blue color.
-- [ ] Make star decorations feel more like real light or physical decoration, with less cartoon styling. Preserve deliberately vintage filters as vintage.
 - [ ] Improve the variety and finish of the filter frame designs.
 
 ## Interaction and reliability
@@ -23,5 +21,6 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
 
 - Locked frame filters stay fixed while a new frame is shaped.
 - After an inside-frame photo, the booth waits for another open palm before starting the next frame’s countdown.
+- The shared dreamy filters keep the underlying photo clear, and Starlight uses fewer, softer natural light glints instead of a ring of cartoon diamonds. Dedicated vintage looks remain intentionally aged.
 
 These two items were removed from the active backlog after implementation. See [CHANGELOG.md](CHANGELOG.md) for why they changed.
