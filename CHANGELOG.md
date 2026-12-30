@@ -19,8 +19,7 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 
 ## 30 December 2026
 
-**Not tested yet:** this version on our own webcam, or with two real people. The tests used TokiCam footage and
-simulated hands.
+**Tracking follow-up not tested yet:** the changes below still need a two-person webcam check. Earlier behavior was tested with TokiCam footage and simulated hands.
 
 - **The live frame is a life-size window** showing exactly what is behind it, and the room is no longer dimmed
   while posing. Why: the shrunken preview felt less real.
@@ -34,8 +33,15 @@ simulated hands.
 - **Several frames at once**, also from two people with their own hands (`booth/frontend/pairs.js`). Photos are
   taken in the order the frames lock, and each frame has its own filter.
 
-Known limits: a hand must show its palm once to be found, and hands can be paired wrongly when people stand close
-together or cross arms.
+Known limits: a hand must show its palm once to be found. Hands can still be paired wrongly if people stand close
+or cross arms; ambiguous pairings now pause frame creation instead of guessing. The slower four-hand search runs
+less often to reduce camera pauses, so a second person can take longer to appear.
+
+### Two-person tracking follow-up
+
+- **Safer hand pairing:** confidently same-side hands are no longer allowed in one pair. When the two best assignments for four hands are too close to call, the booth waits instead of choosing one. Why: webcam use showed that hands from different people could be joined into one frame.
+- **Less frequent four-hand searches:** the slower search now has a longer minimum interval and backoff. Why: it was adding visible pauses while the faster two-hand tracker was running. A second person can take longer to appear as a result.
+- **Not webcam-verified:** the changes still need a two-person webcam check, especially with people standing close or crossing arms.
 
 ## 29 December 2026
 

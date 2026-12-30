@@ -145,8 +145,8 @@ function inPoly(p, q) {
 }
 /* Looking for four hands takes longer than for two, because the model searches the whole picture again and again for the missing
    ones. So it follows two, and only now and then looks whether somebody else has joined in. */
-const LOOK_MS = 500;       // how often it looks for more than two hands
-const LOOK_SHARE = 15, LOOK_MOST_MS = 3000; // on a slow computer less often: it waits this many times as long as a look takes, up to this long
+const LOOK_MS = 1000;      // don't run the slower four-hand search too often while following two hands
+const LOOK_SHARE = 30, LOOK_MOST_MS = 4000; // on a slow computer, leave a longer gap after each four-hand search
 const ALONE_MS = 3000;     // back to two hands when there haven't been more for this long
 const many = { on: false, lookedAt: 0, seenAt: 0, warm: false, every: LOOK_MS };
 /* run the hand model once per video frame, on a mirrored copy of it; everything else reads state.hands */

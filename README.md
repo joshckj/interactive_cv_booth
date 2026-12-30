@@ -67,13 +67,15 @@ buttons and `Space` still work too.
 ### More than one frame
 
 - Once a frame is locked it gets a number, and you can make another one the same way: lower your hands first, or move them somewhere else. There is no fixed limit.
-- Two people can each make a frame at the same time, with their own two hands. Each frame locks when its own hands are still.
+- Two people can each make a frame at the same time, with their own two hands. Pairing rejects confidently same-side hands and waits when two assignments look equally likely, rather than guessing and joining people. Each frame locks when its own hands are still.
 - Two hands make a frame, **one** open palm starts the photos. The photos are taken one after another, frame 1 first, each with
   its own countdown inside its frame. They wait while somebody is still making a frame.
 - Frames are numbered in the order they lock. Where frames overlap, the later one lies on top.
 - A pinch changes the frame those hands are making. After that it changes the locked frame nearest to the pinch. The `‹` `›` buttons
   and arrow keys change the frame that was touched last; click a frame to choose it.
 - *Undo last frame* takes back the newest one.
+
+If two people stand close or cross arms, frame creation may pause while the booth tries to tell their hands apart. The slower four-hand search runs less often to reduce camera pauses, so a second person can take longer to be detected.
 
 Buttons let you redo a step: *Move the frame*, *Retake inside photo* (all of them if there are several), *Retake main photo*, or
 *Start over*.

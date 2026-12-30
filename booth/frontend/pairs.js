@@ -2,11 +2,12 @@
    the same time. Hands are told apart by .id (steady.js); .side is what the hand model thinks: 1 = left, -1 = right.
    A pair stays together once it has settled, however close the other person's hands come. */
 const SETTLED_MS = 1500;     // a pair this old isn't split up any more
-const SWITCH_MS = 150;       // a better way to pair the hands must last this long before a young pair is split up
+const SWITCH_MS = 250;       // a better way to pair the hands must last this long before a young pair is split up
 const LOST_MS = 600;         // a pair waits this long for a hand that has dropped out
 const DOWN_MS = 450;         // hands that have locked a frame count as lowered once they were out of view this long
 const SURE_SIDE = 0.5;       // how sure the side of a hand must be, 0 to 1
 const NO_SPREAD = 0.45;      // thumb-to-index gap in palm lengths: less than this isn't making a frame
+const PAIR_MARGIN = 0.08;    // don't guess when two ways of pairing four hands are almost equally likely
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const palm = (h) => gap(h[0], h[9]) || 1;
@@ -21,14 +22,21 @@ export const twoPeople = (p) => sameSide(...p.ids);
 /* how unlikely it is that two hands belong to one person */
 function cost(a, b, vw) {
   const loose = (h) => (gap(h[4], h[8]) < NO_SPREAD * palm(h) ? 0.15 : 0);
-  return gap(mid(a), mid(b)) / vw + (sameSide(a.id, b.id) ? 0.8 : 0) + 0.15 * Math.abs(Math.log(palm(a) / palm(b))) + loose(a) + loose(b);
+  // Two confidently-left or two confidently-right hands cannot be one person's pair.
+  // Rejecting them is safer than allowing a distance score to connect two people.
+  if (sameSide(a.id, b.id)) return Infinity;
+  return gap(mid(a), mid(b)) / vw + 0.15 * Math.abs(Math.log(palm(a) / palm(b))) + loose(a) + loose(b);
 }
-/* the most likely way to pair up to 4 hands. One hand stays over when there are 3 */
+/* Pair up to 4 hands. One hand stays over when there are 3. If the best two
+   assignments are too close to call, wait for clearer evidence instead of
+   joining people across the frame. */
 function match(h, vw) {
   if (h.length < 2) return [];
   const ways = h.length === 2 ? [[[0, 1]]] : h.length === 3 ? [[[0, 1]], [[0, 2]], [[1, 2]]] : [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
   const sum = (w) => w.reduce((t, [i, j]) => t + cost(h[i], h[j], vw), 0);
-  return ways.reduce((a, b) => (sum(b) < sum(a) ? b : a)).map((w) => w.map((i) => h[i]));
+  const ranked = ways.map((w) => ({ w, score: sum(w) })).filter((x) => Number.isFinite(x.score)).sort((a, b) => a.score - b.score);
+  if (!ranked.length || (ranked.length > 1 && ranked[1].score - ranked[0].score < PAIR_MARGIN)) return [];
+  return ranked[0].w.map((pair) => pair.map((i) => h[i]));
 }
 /* hands: up to 4, from steadyHands. fresh: makes the object for a new pair. Returns the pairs, each with its two hands in .hands,
    or null there while one of them is out of view. people: how many there can be, 1 or 2. Call once per reading. */
