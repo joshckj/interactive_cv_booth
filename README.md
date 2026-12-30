@@ -10,19 +10,20 @@ This is a work in progress. Known problems right now:
 
 - **Picture quality is bad.**
 - **Frame quality is poor.**
-- **The updated hand tracking has not been tested yet.** Moving your hands closer to the camera should
-  let you make a bigger frame, but this is still untested.
+- **Two-person tracking still needs validation after the latest fixes.** Earlier webcam use showed lag
+  and cross-person hand pairing; the cautious pairing and slower search have not been retested on a webcam.
+  The closer-camera bigger-frame behavior also still needs checking.
 
 ## Backlog
 
-Ideas for later; checked items are completed:
+Ideas for later, not started:
 
 - [ ] Make the booth produce a virtual photo booth picture strip.
 - [ ] Improve the quality of the filter frames and their designs.
 - [ ] Improve the countdown font.
-- [ ] Test multiple people creating frames at once.
-- [x] Keep a locked frame's filter unchanged while another frame is shaped.
-- [x] Wait for an open palm before each inside-frame photo.
+- [ ] Test two-person tracking and lag with real webcam users.
+- [ ] Improve saved photo quality and low-light consistency.
+- [ ] Add clearer on-screen guidance for frame setup and posing.
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 

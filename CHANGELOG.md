@@ -49,6 +49,11 @@ less often to reduce camera pauses, so a second person can take longer to appear
 - **A locked frame keeps its filter.** Pinches and filter buttons only change a frame while it is still being shaped. Why: pinches from a new frame could otherwise select an already locked frame.
 - **These changes have not been tested on a webcam.** The current check covers JavaScript syntax and the hand-pairing rules only.
 
+### TokiCam comparison and backlog review
+
+- **Removed the completed filter-lock and between-photo-wait items from the README backlog.** Both behaviors are implemented above.
+- **Added saved-photo quality and clearer setup/posing guidance to the backlog.** The TokiCam clips show a portrait poster-like finished presentation and short visual tips; the current booth still has a plain composite output and mostly text guidance. The photo-strip, filter-design, countdown-font, and two-person webcam-test items remain open.
+
 ## 29 December 2026
 
 - **Five-fingertip tracker** (`booth/frontend/fingers/`), which finds the fingertips without the palm. Why: the
