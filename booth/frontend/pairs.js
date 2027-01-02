@@ -8,16 +8,26 @@ const DOWN_MS = 450;         // hands that have locked a frame count as lowered 
 const SURE_SIDE = 0.5;       // how sure the side of a hand must be, 0 to 1
 const NO_SPREAD = 0.45;      // thumb-to-index gap in palm lengths: less than this isn't making a frame
 const PAIR_MARGIN = 0.08;    // don't guess when two ways of pairing four hands are almost equally likely
+const STAY = 0.1;            // hands that are a pair already have this much of a head start, so a close call doesn't take a frame away
+const SWAPPED = 0.2;         // how much it counts against a pair when its right hand is on the left of its left hand
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const palm = (h) => gap(h[0], h[9]) || 1;
 const mid = (h) => ({ x: (h[4].x + h[8].x) / 2, y: (h[4].y + h[8].y) / 2 });
 
-let pairs = [], sides = new Map(), better = 0;
-export const resetPairs = () => { pairs = []; sides.clear(); better = 0; };
+let pairs = [], sides = new Map(), seenN = new Map(), better = 0;
+export const resetPairs = () => { pairs = []; sides.clear(); seenN.clear(); better = 0; };
 /* both hands look like left hands, or both like right hands: probably two different people */
 const sameSide = (a, b) => { const s = sides.get(a) || 0, t = sides.get(b) || 0; return s * t > 0 && Math.min(Math.abs(s), Math.abs(t)) > SURE_SIDE; };
 export const twoPeople = (p) => sameSide(...p.ids);
+/* a right hand well to the left of a left hand (the picture is mirrored, so a left hand belongs on the left): the inner hands of two
+   people side by side. One person can only do it by crossing their arms, so it only counts when there are more than two hands */
+const swapped = (a, b) => {
+  const s = sides.get(a.id) || 0, t = sides.get(b.id) || 0;
+  if (s * t >= 0 || Math.min(Math.abs(s), Math.abs(t)) < SURE_SIDE) return false;
+  const [l, r] = s > 0 ? [mid(a), mid(b)] : [mid(b), mid(a)];
+  return l.x - r.x > Math.max(palm(a), palm(b), Math.abs(l.y - r.y));
+};
 
 /* how unlikely it is that two hands belong to one person */
 function cost(a, b, vw) {
@@ -25,7 +35,7 @@ function cost(a, b, vw) {
   // Two confidently-left or two confidently-right hands cannot be one person's pair.
   // Rejecting them is safer than allowing a distance score to connect two people.
   if (sameSide(a.id, b.id)) return Infinity;
-  return gap(mid(a), mid(b)) / vw + 0.15 * Math.abs(Math.log(palm(a) / palm(b))) + loose(a) + loose(b);
+  return gap(mid(a), mid(b)) / vw + 0.15 * Math.abs(Math.log(palm(a) / palm(b))) + loose(a) + loose(b) + (swapped(a, b) ? SWAPPED : 0) - (pairs.some((p) => p.ids.includes(a.id) && p.ids.includes(b.id)) ? STAY : 0);
 }
 /* Pair up to 4 hands. One hand stays over when there are 3. If the best two
    assignments are too close to call, wait for clearer evidence instead of
@@ -42,8 +52,9 @@ function match(h, vw) {
    or null there while one of them is out of view. people: how many there can be, 1 or 2. Call once per reading. */
 export function pairUp(hands, now, vw, fresh, people = 2) {
   const byId = new Map(hands.map((h) => [h.id, h]));
-  for (const h of hands) if (h.side) sides.set(h.id, (sides.get(h.id) || 0) * 0.8 + h.side * 0.2);
-  for (const id of sides.keys()) if (!byId.has(id) && !pairs.some((p) => p.ids.includes(id))) sides.delete(id);
+  // the plain average of the first few readings, then a slow one: known at once, and one wrong reading doesn't change it
+  for (const h of hands) if (h.side && !h.gone) { const n = Math.min(8, (seenN.get(h.id) || 0) + 1), was = sides.get(h.id) || 0; seenN.set(h.id, n); sides.set(h.id, was + (h.side - was) / n); }
+  for (const id of sides.keys()) if (!byId.has(id) && !pairs.some((p) => p.ids.includes(id))) { sides.delete(id); seenN.delete(id); }
   const see = (p) => {
     const two = p.ids.map((id) => byId.get(id));
     p.hands = two.every(Boolean) ? two : null;
@@ -54,14 +65,16 @@ export function pairUp(hands, now, vw, fresh, people = 2) {
   pairs = pairs.filter((p) => { const all = p.ids.every((id) => { const h = byId.get(id); return h && !h.gone && !h.src?.held; }); if (all || !p.seen) p.seen = now; return !p.spent || now - p.seen < DOWN_MS; });
   const taken = (id) => pairs.some((p) => p.ids.includes(id));
   // a hand that comes back under a new number near where it was lost is the same hand. With one person it can only be theirs
-  const same = (h, p, i) => (people < 2 && !p.spent) || gap(mid(h), p.spots[i]) < 3 * Math.max(palm(h), p.palms[i]);
+  // (trackHands has just looked for more people when a hand turns up somewhere else). With two people the side must fit as well
+  const other = (h, id) => (sides.get(h.id) || 0) * (sides.get(id) || 0) < -SURE_SIDE * SURE_SIDE;
+  const same = (h, p, i) => (people < 2 && !p.spent) || (gap(mid(h), p.spots[i]) < 3 * Math.max(palm(h), p.palms[i]) && !other(h, p.ids[i]));
   for (const p of pairs) p.ids.forEach((id, i) => {
     if (byId.has(id)) return;
     const h = hands.filter((h) => !taken(h.id) && same(h, p, i)).sort((a, b) => gap(mid(a), p.spots[i]) - gap(mid(b), p.spots[i]))[0];
     if (h) p.ids[i] = h.id;
   });
   pairs = pairs.filter((p) => see(p).hands || now - p.both < LOST_MS);
-  const settled = (p) => (now - p.at > SETTLED_MS || p.spent) && !(hands.length > 2 && twoPeople(p));
+  const settled = (p) => (now - p.at > SETTLED_MS || p.spent) && !(hands.length > 2 && (twoPeople(p) || (p.hands && !p.spent && swapped(...p.hands))));
   const firm = pairs.filter(settled), young = pairs.filter((p) => !settled(p));
   const free = hands.filter((h) => !firm.some((p) => p.ids.includes(h.id)));
   const best = match(free, vw), is = (p, [a, b]) => p.ids.includes(a.id) && p.ids.includes(b.id);

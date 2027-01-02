@@ -1,12 +1,18 @@
 import { FilesetResolver, HandLandmarker } from "./vendor/vision_bundle.mjs";
-import { FILTERS, stepLook, showing, newView, drawLive, filteredLayer, photoPlace, setPhotoFit, study, newPinch, pinched, resetPinch, easeLive, warmUp } from "./filters.js";
+import { FILTERS, stepLook, showing, newView, drawLive, filteredLayer, filteredPhoto, today, photoPlace, setPhotoFit, study, pictureNo, newPinch, pinched, resetPinch, easeLive, handsTook, warmUp } from "./filters.js";
 import { keepHands, resetHands, tooClose, eachOnce, someoneElse } from "./closeup.js";
 import { steadyHands, resetSteady } from "./steady.js";
 import { pairUp, resetPairs, twoPeople, single } from "./pairs.js";
 import { drawMarks } from "./marks.js";
 import { brighten, isDim, saw } from "./eyes.js";
+import { merge, liftDim } from "./burst.js";
+import { realCard } from "./filters/live-photo.js";
+import { guide, guideAway, guideBox, picture } from "./guide.js";
+import { pictureStrip, stripFonts } from "./strip.js";
 
 const $ = (id) => document.getElementById(id);
+guideBox($("guide"));
+for (const el of document.querySelectorAll("[data-pic]")) el.innerHTML = picture(el.dataset.pic);      // the same drawings in the side panel
 const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d");
 const vf = $("viewfinder");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,13 +31,14 @@ const state = {
   layer: null,        // the layers of all frames on top of each other
   photo3: null,       // main photo without the frames drawn on it
   final: null,        // main photo with them
+  strip: null,        // the picture strip as a file and its address, {blob, url}, or null until it is made (strip.js)
   makers: [],         // the pairs of hands in view (pairs.js), each making its own frame: see newMaker
   draft: null,        // the frame being drawn with the mouse: {q, look, view}. It stays without hands
   look: 0,            // the filter a new frame starts with: the one chosen last
   chosen: null,       // the frame the filter buttons change: the one touched last
   hands: [],          // hands in the current video frame: 21 points {x,y} each, mirrored video px (steps 1-3)
   steady: [],         // the same hands with unsure readings held back: these make the frames
-  count: null,        // the countdown shown inside the frame: {n, at}
+  count: null,        // the countdown on screen: {n, at}
   drag: null,
   tracking: false,    // hands are being read, so while a frame is made the picture they were read from is shown
 };
@@ -63,7 +70,7 @@ const newMaker = () => ({
 });
 /* the frames being made right now */
 const making = () => state.makers.filter((m) => m.q);
-let landmarker = null, crowd = null, lastVideoTime = -1;
+let landmarker = null, crowd = null, noHands = false, lastPicture = -1;   // noHands: the hand tracking can't run here
 
 /* The picture the hands were last read from. Step 1 shows this one, not the newer live video, so the corners sit on
    the fingertips in the picture you see, however long the reading took. */
@@ -81,7 +88,8 @@ async function loadHands() {
       baseOptions: { modelAssetPath: "./vendor/hand_landmarker.task", delegate },
       runningMode: "VIDEO", numHands,
     });
-    const load = async (numHands) => { try { return await HandLandmarker.createFromOptions(fileset, opts("GPU", numHands)); } catch { return HandLandmarker.createFromOptions(fileset, opts("CPU", numHands)); } };
+    const best = realCard() ? "GPU" : "CPU";
+    const load = async (numHands) => { try { return await HandLandmarker.createFromOptions(fileset, opts(best, numHands)); } catch { return HandLandmarker.createFromOptions(fileset, opts("CPU", numHands)); } };
     landmarker = await load(2);
     setTrack("ok", "Hand tracking: ready");
     const four = await load(4).catch((e) => { console.warn("four hands:", e); return null; });
@@ -89,7 +97,7 @@ async function loadHands() {
     crowd = four;
   } catch (e) {
     console.error(e);
-    setTrack("warn", "Hand tracking unavailable — use mouse drag");
+    setTrack("warn", "Hand tracking unavailable — use mouse drag"); noHands = true;
   }
 }
 loadHands();
@@ -105,7 +113,7 @@ async function startCamera() {
     const track = state.stream.getVideoTracks()[0];         // a smooth picture matters more to the tracking than a bigger one
     if (track.getSettings().frameRate < 24) await track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }).catch(() => {});
     video.srcObject = state.stream;
-    await video.play();
+    await video.play(); countPictures();
     state.vw = video.videoWidth; state.vh = video.videoHeight;
     seen.width = state.vw; seen.height = state.vh;
     overlay.width = state.vw; overlay.height = state.vh;
@@ -121,6 +129,14 @@ async function startCamera() {
       ? "Camera blocked. Click the camera icon in the address bar, allow it, then try again."
       : `Couldn't open the camera (${e.name}). Is another app using it?`;
   }
+}
+/* video.currentTime moves on with every refresh of the screen, also while the camera has nothing new. Counting the real pictures keeps the
+   hand tracking and the filters from doing the same picture over and over. Browsers that can't tell go by the time (pictureNo in filters.js) */
+function countPictures() {
+  if (!video.requestVideoFrameCallback || video.pictureNo) return;
+  video.pictureNo = 1;
+  const next = () => { video.pictureNo++; video.requestVideoFrameCallback(next); };
+  video.requestVideoFrameCallback(next);
 }
 $("btn-cam").onclick = startCamera;
 /* the browser remembers the permission: when it's already given, start straight away instead of asking again */
@@ -149,7 +165,14 @@ function inPoly(p, q) {
 const LOOK_MS = 1000;      // don't run the slower four-hand search too often while following two hands
 const LOOK_SHARE = 30, LOOK_MOST_MS = 4000; // on a slow computer, leave a longer gap after each four-hand search
 const ALONE_MS = 3000;     // back to two hands when there haven't been more for this long
-const many = { on: false, lookedAt: 0, seenAt: 0, warm: false, every: LOOK_MS };
+const DOUBT_MS = 1000;     // a hand that turns up somewhere else makes it look at once, and four times as often for this long
+/* While it follows two hands and one drops out, the model may take somebody else's hand instead. These are the hands that can't be one of
+   those there were: nowhere near one, or only near one that is still there itself. They count once the search for four hands has shown whose they can be */
+const strangers = (hands) => hands.filter((h) => !state.steady.some((o) => {
+  const d = dist(h[9], o[9]);
+  return d < 2 * Math.max(palmLength(h), palmLength(o)) && !hands.some((k) => k !== h && dist(k[9], o[9]) < d);
+}));
+const many = { on: false, lookedAt: 0, seenAt: 0, doubtAt: -1e9, warm: false, every: LOOK_MS };
 /* run the hand model once per video frame, on a mirrored copy of it; everything else reads state.hands */
 function trackHands() {
   sctx.setTransform(-1, 0, 0, 1, state.vw, 0); sctx.drawImage(video, 0, 0, state.vw, state.vh);
@@ -160,12 +183,15 @@ function trackHands() {
   };
   if (!shaping || !crowd) many.on = false;
   let hands = read(many.on ? crowd : landmarker);
-  if (shaping && crowd && !many.on && (hands.length > 1 || (hands.length && !many.warm)) && now - many.lookedAt > many.every) {
+  const strange = shaping && crowd && many.warm && !many.on && state.steady.length ? strangers(hands) : [];
+  if (strange.length) many.doubtAt = now;
+  if (shaping && crowd && !many.on && (hands.length > 1 || (hands.length && !many.warm)) && now - many.lookedAt > (now - many.doubtAt < DOUBT_MS ? many.every / 4 : many.every)) {
     const from = performance.now(), all = read(crowd);
     many.lookedAt = now; many.every = many.warm ? Math.max(LOOK_MS, Math.min(LOOK_MOST_MS, (performance.now() - from) * LOOK_SHARE)) : LOOK_MS;
     many.warm = true;                         // the first look is slow, so it's done before there is a frame
-    if (all.length > 2 || someoneElse(all)) { hands = all; many.on = true; many.seenAt = now; pace.free = pace.framed = 0; }
-  }
+    // a hand turned up somewhere else and there are only two after all: then it is theirs, and the place it was thought to be was wrong
+    if (all.length > 2 || (!strange.length && someoneElse(all))) { hands = all; many.on = true; many.seenAt = now; pace.free = pace.framed = 0; }
+  } else if (strange.length) hands = hands.filter((h) => !strange.includes(h));
   state.hands = hands;
   saw(state.hands.length >= (state.step === 1 || making().length ? 2 : 1));
   if (shaping) {
@@ -174,7 +200,7 @@ function trackHands() {
     state.steady = steadyHands(state.hands, now, state.vw, state.vh, most);     // and nothing jumps when it's unsure
     if (state.hands.length > 2) many.seenAt = now; else if (many.on && now - many.seenAt > ALONE_MS) { many.on = false; many.lookedAt = now; pace.free = pace.framed = 0; }
   } else forgetHands();
-  rate.n++; keepPace(now);
+  handsTook(performance.now() - now); rate.n++; keepPace(now);
   if (now - rate.at > 1000) {
     if (rate.at && now - rate.at < 2000) setTrack("ok", `Hand tracking: ${Math.round((rate.n * 1000) / (now - rate.at))} a second, ${state.hands.length} hand${state.hands.length === 1 ? "" : "s"}${clear !== seen && isDim() ? ", dim room" : ""}`);
     rate.at = now; rate.n = 0;
@@ -318,14 +344,28 @@ function updatePalm(now) {
     if (now - palm.since >= PALM_MS) $("btn-main").click();
   } else if (now - palm.seenAt > PALM_GAP_MS) palm.from = null;
 }
-function palmHint(now) {
-  if (!landmarker) return state.step === 2 ? (state.frames.length > 1 ? "Frames locked. Press Take inside photos when you're ready" : "Frame locked. Get inside it, then press Take inside photo") : "Press Take main photo when you're ready";
-  if (making().length) return "Hold still to lock this frame too. The photos wait until it is done";
-  if (state.draft) return "Press Lock frame here to keep this frame too";
-  if (!palm.armed && now - palm.clearAt < 100) return "Lower your hands first, then show your palm";
-  if (palm.from) return "Keep your palm up…";
-  if (state.step === 2 && state.insideIndex > 0 && state.insideIndex < state.frames.length) return `Frame ${state.insideIndex} is done. Show one open palm when you're ready for frame ${state.insideIndex + 1}.`;
-  return state.step === 2 && state.frames.length > 1 ? `${state.frames.length} frames locked. Make another, or show one open palm to start the photos` : HINTS[state.step];
+/* which card of the guide (guide.js) fits while the photos wait, and what goes in its words */
+function palmGuide(now) {
+  const n = state.insideIndex + 1, all = state.frames.length, whole = fit === "fit";
+  if (making().length) return [making().some((m) => holdTime(m, now) > HOLD_SHOW_MS) ? "hold" : "shape"];     // the photos wait until it is done
+  if (state.draft) return ["draft"];
+  if (!landmarker) return ["press", { button: $("btn-main").textContent }];
+  if (palm.from) return ["keep"];
+  if (!palm.armed && now - palm.clearAt < 100) return ["lower"];
+  return state.step === 3 ? ["main"] : ["palm", { n, all, whole, more: n === 1 }];
+}
+/* ...and while a frame is being made. Says what is in the way when there are hands but no frame */
+function frameGuide(now) {
+  const here = state.makers.filter((m) => m.hands && !m.spent), seen = state.steady.filter((h) => !h.gone).length;
+  if (here.some((m) => holdTime(m, now) > HOLD_SHOW_MS)) return ["hold"];
+  if (making().length) return ["shape"];
+  if (state.draft) return ["draft"];
+  if (!landmarker) return [noHands ? "mouse" : "wait"];
+  if (tooClose(now)) return ["back"];
+  if (here.length && here.every((m) => !m.spread && !m.hands.some((h) => isPinch(h.src || h)))) return ["spread"];
+  if (here.some((m) => m.spread && m.tips.hands.length > 1 && !bigQuad(tipsToQuad(m.tips.hands)))) return ["apart"];
+  if (seen > 2 && !here.length) return ["crowd"];
+  return [seen === 1 ? "both" : "frame"];
 }
 
 /* ---------- drawing ---------- */
@@ -393,31 +433,47 @@ function drawHold(ctx, q, ms) {
   }
   ctx.lineWidth = Math.max(5, state.vw / 160); ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#2563eb"; ctx.stroke();
   const n = Math.max(1, Math.ceil((HOLD_MS - ms) / 1000));
-  drawCount(ctx, q, n, ms - (HOLD_MS - n * 1000));
+  drawCount(ctx, q, n, ms - (HOLD_MS - n * 1000), "Hold!");
 }
-/* the countdown inside the frame, with "Pose!" under it. It leans with the frame, and each new number pops in.
-   ms: how long this number has been up */
+/* The booth's own lettering, for countdowns and frame numbers: white letters, a pink edge, and a thin dark one so they stay clear on
+   a pink, white or busy picture. x is the middle and y the foot of the letters. hop: every other letter dances a little */
 const CUTE = '"Cherry Bomb One", "Arial Rounded MT Bold", system-ui, sans-serif';
 document.fonts?.load(`40px ${CUTE}`, "321 Pose!").catch(() => {});
-function drawCount(ctx, q, n, ms) {
+function lettering(ctx, text, px, x, y, hop = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.font = `${px}px ${CUTE}`; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
+  const all = ctx.measureText(text), wide = all.width, tall = all.actualBoundingBoxAscent, shine = ctx.createLinearGradient(0, -tall, 0, 0);
+  shine.addColorStop(0.45, "#ffffff"); shine.addColorStop(1, "#ffd9e8");
+  const parts = hop ? [...text].map((l, i) => ({ l, x: ctx.measureText(text.slice(0, i)).width + ctx.measureText(l).width / 2 - wide / 2, y: (i % 2 ? -1 : 1) * hop * px * 0.3, turn: (i % 2 ? 1 : -1) * hop })) : [{ l: text, x: 0, y: 0, turn: 0 }];
+  const each = (fn) => parts.forEach((p) => { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.turn); fn(p.l); ctx.restore(); });
+  // one layer for the whole word at a time, or an edge would lie on the letter beside it
+  for (const [width, colour, down] of [[0.27, "#6b1f47", 0.045], [0.27, "#6b1f47", 0], [0.2, "#ff5f9e", 0]]) { ctx.lineWidth = Math.max(2, px * (hop ? width + 0.04 : width)); ctx.strokeStyle = colour; each((l) => ctx.strokeText(l, 0, px * down)); }
+  ctx.fillStyle = shine; each((l) => ctx.fillText(l, 0, 0));
+  ctx.restore();
+}
+/* The countdown, with a word under it. It sits low in the frame, because the middle is where the face is of whoever is posing.
+   It leans with the frame, and each new number pops in. ms: how long this number has been up */
+function drawCount(ctx, q, n, ms, word = "Pose!") {
   const c = centroid(q), sides = q.map((p, i) => dist(p, q[(i + 1) % 4])), short = Math.min((sides[0] + sides[2]) / 2, (sides[1] + sides[3]) / 2, area(q) / Math.max(...sides));
-  const size = clamp(short * 0.46, 26, state.vh * 0.24), pose = size * 0.42;
+  const size = Math.min(Math.max(short * 0.4, state.vh / 16), short * 0.62, state.vh * 0.25), under = size * 0.42, small = under < state.vh / 45;   // no word when it would be too small to read
   let lean = Math.atan2(q[1].y - q[0].y + q[2].y - q[3].y, q[1].x - q[0].x + q[2].x - q[3].x);
   while (lean > Math.PI / 4) lean -= Math.PI / 2; while (lean < -Math.PI / 4) lean += Math.PI / 2;
-  const pop = ms < 220 ? 0.6 + 0.4 * (ms / 220) + 0.22 * Math.sin((Math.PI * ms) / 220) : 1;
-  const say = (text, px, y, k) => {
-    ctx.save(); ctx.translate(0, y); ctx.scale(k, k); ctx.font = `${px}px ${CUTE}`; ctx.lineWidth = Math.max(3, px * 0.16); ctx.strokeText(text, 0, 0); ctx.fillText(text, 0, 0); ctx.restore();
-  };
-  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(lean); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-  ctx.strokeStyle = "#ff6fa8"; ctx.fillStyle = "#fff";
-  say(n, size, -size * 0.2, pop); say("Pose!", pose, size * 0.52, 1);
+  // how far it is from the middle straight down to the edge of the frame
+  const dx = -Math.sin(lean), dy = Math.cos(lean); let deep = Infinity;
+  q.forEach((a, i) => { const b = q[(i + 1) % 4], ex = b.x - a.x, ey = b.y - a.y, det = ex * dy - ey * dx; if (Math.abs(det) < 1e-6) return; const t = (ex * (a.y - c.y) - ey * (a.x - c.x)) / det, k = (dx * (a.y - c.y) - dy * (a.x - c.x)) / det; if (t > 0 && k >= 0 && k <= 1) deep = Math.min(deep, t); });
+  if (!Number.isFinite(deep)) deep = short / 2;
+  const high = size * 0.72 + (small ? 0 : under * 0.98), low = clamp(deep - high / 2 - short * 0.1, 0, deep * 0.6);
+  // a new number pops in big, so it's seen from a few steps back, then shrinks onto its foot and leaves the face free
+  const s = Math.min(1, ms / 280), rest = clamp(state.vh / 14 / size, 0.68, 1), e = clamp((ms - 380) / 260, 0, 1), pop = (1 + 2.4 * (s - 1) ** 3 + 1.4 * (s - 1) ** 2) * (1 - (1 - rest) * e * e * (3 - 2 * e));
+  ctx.save(); ctx.translate(c.x + dx * low, c.y + dy * low); ctx.rotate(lean);
+  const foot = -high / 2 + size * 0.72;
+  ctx.save(); ctx.translate(0, foot); ctx.scale(pop, pop); lettering(ctx, `${n}`, size, 0, 0); ctx.restore();
+  if (!small) lettering(ctx, word, under, 0, high / 2, 0.09);
   ctx.restore();
 }
 /* a small number just inside the top left corner: which photo is taken first, second and so on. Live only */
 function drawNumber(ctx, q, n) {
   const c = centroid(q), top = q.reduce((a, p) => (p.x + p.y < a.x + a.y ? p : a)), far = dist(top, c) || 1, size = clamp(far * 0.3, state.vw / 60, state.vw / 32), k = Math.min(0.5, (size * 1.5) / far);
-  ctx.save(); ctx.font = `${size}px ${CUTE}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.lineWidth = size * 0.22; ctx.strokeStyle = "#ff6fa8"; ctx.fillStyle = "#fff";
-  const x = top.x + (c.x - top.x) * k, y = top.y + (c.y - top.y) * k; ctx.strokeText(n, x, y); ctx.fillText(n, x, y); ctx.restore();
+  lettering(ctx, `${n}`, size, top.x + (c.x - top.x) * k, top.y + (c.y - top.y) * k + size * 0.36);
 }
 let turn = 0;
 /* The locked frames are windows with their filter, and the room around them stays as it is, so they look like they're really there.
@@ -469,6 +525,7 @@ function draw() {
   } else if (step === 4 && state.final) {
     ctx.drawImage(state.final, 0, 0);                       // the combined picture, instead of the live camera
   }
+  if (step === 3 && state.count) drawCount(ctx, [{ x: 0, y: 0 }, { x: vw, y: 0 }, { x: vw, y: vh * 0.85 }, { x: 0, y: vh * 0.85 }], state.count.n, now - state.count.at, "Smile!");   // above the guide
   if (step === 2 || step === 3) drawPalm(ctx, now);
 }
 /* A pinch changes only a frame that is still being shaped. Locked frames keep their chosen filter. */
@@ -482,9 +539,9 @@ function loop() {
   if (!state.stream || video.readyState < 2) return;
   const tracking = landmarker && state.step < 4 && !state.busy && !state.drag;
   if (!tracking) { state.hands = []; if (state.steady.length || state.makers.length) forgetHands(); }
-  else if (video.currentTime === lastVideoTime && state.step === 1 && state.tracking) return;   // nothing new to show
-  if (tracking && video.currentTime !== lastVideoTime) {
-    lastVideoTime = video.currentTime;
+  else if (pictureNo(video) === lastPicture && state.step === 1 && state.tracking) return;   // nothing new to show
+  if (tracking && pictureNo(video) !== lastPicture) {
+    lastPicture = pictureNo(video);
     trackHands();
     const now = performance.now();
     if (state.step < 3) state.makers = pairUp(state.steady, now, state.vw, newMaker, many.on ? 2 : 1);
@@ -494,12 +551,9 @@ function loop() {
   }
   state.tracking = !!tracking;
   if (state.step < 3 && !state.busy) { const lock = locks(); if (lock !== mainLocks) labelMain(); $("btn-main").disabled = state.step === 1 && !making().length && !state.draft; }
-  if (state.step === 1) {
-    const now = performance.now(), here = state.makers.filter((m) => m.hands);
-    setHint(here.some((m) => holdTime(m, now) > HOLD_SHOW_MS) ? "Hold still to lock the frame…"
-      : here.length && here.every((m) => !m.spread && !m.hands.some((h) => isPinch(h.src || h))) ? "Spread your thumbs and index fingers apart"
-      : tooClose(now) ? "Move back until your palms show, then come closer again" : making().length || state.draft ? HINTS[1] : landmarker ? NO_FRAME : "Drag on the picture to draw a frame");
-  } else if (state.step < 4 && !state.busy) setHint(palmHint(performance.now()));
+  if (state.step < 4 && !state.busy) { const now = performance.now(), [card, about] = state.step === 1 ? frameGuide(now) : palmGuide(now); guide(card, about, true); }
+  const live = state.busy ? (state.shot >= 0 ? [state.frames[state.shot].box] : []) : [...making().map((m) => m.q), ...(state.draft ? [state.draft.q] : [])];     // frames with something to see in them right now
+  guideAway(Math.max(0, ...live.flat().map((p) => p.y)) / state.vh);
   draw();
 }
 
@@ -553,30 +607,34 @@ function grabFrame() {            // mirrored, exactly what the user sees
   return c;
 }
 /* A webcam blurs whenever something moves, so look at a few frames in a row and keep the sharpest one.
+   In a dim room the others are then used to take the grain out of it (burst.js).
    q: only judge the part inside this shape */
 const SHOTS = 6;
 async function bestShot(q) {
   const xs = (q || [{ x: 0 }, { x: state.vw }]).map((p) => p.x), ys = (q || [{ y: 0 }, { y: state.vh }]).map((p) => p.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0, w = Math.min(640, Math.max(8, bw | 0)), h = Math.min(480, Math.max(8, bh | 0));
   const look = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true });
-  let best = null, top = -1, last = -1;
+  let best = null, top = -1, last = -1, before = -1;
+  const all = [];
   const until = performance.now() + 500;
   for (let n = 0; n < SHOTS && performance.now() < until;) {
-    if (video.currentTime === last) { await sleep(8); continue; }
-    last = video.currentTime; n++;
+    if (pictureNo(video) === last) { await sleep(8); continue; }
+    last = pictureNo(video);
     const f = grabFrame();
     look.drawImage(f, x0 + (bw - w) / 2, y0 + (bh - h) / 2, w, h, 0, 0, w, h);      // the middle, at its real size
     const d = look.getImageData(0, 0, w, h).data; let s = 0;
     for (let i = 4 * w + 1; i < d.length - 4 * w; i += 8) { const e = 4 * d[i] - d[i - 4] - d[i + 4] - d[i - 4 * w] - d[i + 4 * w]; s += e * e; }
+    if (s === before) continue;                 // the camera gave the same frame again
+    before = s; n++; all.push(f);
     if (s > top) { top = s; best = f; }
   }
-  return best || grabFrame();
+  if (!best) return grabFrame();
+  try { return await merge(all, best, () => sleep(0)); } catch (e) { console.warn("burst:", e); return best; }
 }
 async function countdown() {
-  const n = +$("timer").value, el = $("count");
-  const inside = state.step === 2;             // the inside photo counts down in its frame, the main one across the screen
-  for (let s = n; s > 0; s--) { if (inside) state.count = { n: s, at: performance.now() }; else el.textContent = s; await sleep(1000); }
-  el.textContent = ""; state.count = null;
+  // draw() shows it: in the frame for an inside photo, across the whole view for the main one
+  for (let s = +$("timer").value; s > 0; s--) { state.count = { n: s, at: performance.now() }; await sleep(1000); }
+  state.count = null;
   const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
 }
 /* decides WHERE frames go: runs by itself after the hold, or from the button. They are numbered in the order they are locked */
@@ -609,7 +667,7 @@ async function takeInside() {
   state.busy = true; state.draft = null; refreshUI();
   const f = state.frames[i], all = state.frames.length;
   state.shot = i;
-  setHint(all > 1 ? `Photo ${i + 1} of ${all}: get inside frame ${i + 1}…` : "Get inside the frame…");
+  guide("photo", { n: i + 1, all, whole: fit === "fit" });
   await countdown();
   const photo = await bestShot(), look = f.look;   // a clean photo; the filter is an edit made on it afterwards
   f.photo = photo; f.layer = renderLayer(photo, f.box, f.look);
@@ -619,7 +677,6 @@ async function takeInside() {
   state.shot = -1; state.insideIndex++;
   if (state.insideIndex < state.frames.length) {
     state.busy = false; refreshUI();
-    setHint(`Frame ${i + 1} is done. Show one open palm when you're ready for frame ${i + 2}.`);
     return;
   }
   await Promise.all(state.insideWork);
@@ -628,16 +685,52 @@ async function takeInside() {
 }
 async function takePhoto3() {                 // the main picture, with the framed photo in place
   state.busy = true; refreshUI();
-  setHint("Main photo — smile!");
+  guide("smile");
   await countdown();
   const final = await bestShot();
+  try { liftDim(final); } catch (e) { console.warn("burst:", e); }
   state.photo3 = Object.assign(document.createElement("canvas"), { width: state.vw, height: state.vh });
   state.photo3.getContext("2d").drawImage(final, 0, 0);
   final.getContext("2d").drawImage(state.layer, 0, 0);
   state.final = final;
   state.step = 4; state.busy = false; refreshUI();   // show the combined picture straight away…
+  makeStrip();
   setTimeout(() => { $("img-3").src = final.toDataURL("image/png"); }, 60);   // …then make the thumbnail
 }
+
+/* ---------- the picture strip ---------- */
+let finalShown = "strip";                      // what step 4 shows: "strip" or "main"
+/* Built once the main picture is on screen. Filtering a whole photo takes a moment, so the page gets a turn in between */
+async function makeStrip() {
+  const { photo3, frames } = state, turn = (makeStrip.turn = (makeStrip.turn || 0) + 1), stale = () => turn !== makeStrip.turn || state.photo3 !== photo3 || state.step !== 4;
+  dropStrip(); guide("strip");
+  try {
+    await stripFonts();
+    for (const f of frames) {
+      await sleep(30); if (stale()) return;
+      try { f.panel ||= filteredPhoto(f.photo, f.look); } catch (e) { console.warn("filter:", e); f.panel = f.photo; }
+    }
+    const strip = pictureStrip({ main: state.final, photos: frames.map((f) => f.panel), looks: frames.map((f) => FILTERS[f.look].name), date: today() });
+    const blob = await new Promise((done) => strip.toBlob(done, "image/png"));
+    if (stale()) return;
+    if (!blob) throw new Error("too big to save");
+    state.strip = { blob, url: URL.createObjectURL(blob), ar: strip.width / strip.height };
+    $("strip").src = $("img-strip").src = state.strip.url;
+    guide("");
+  } catch (e) { console.warn("picture strip:", e); if (!stale()) guide("noStrip"); }
+  showFinal();
+}
+function dropStrip() { if (state.strip) URL.revokeObjectURL(state.strip.url); state.strip = null; showFinal(); }
+/* the strip is tall, so the stage takes its shape while it is shown */
+function showFinal(way = finalShown) {
+  finalShown = way;
+  const done = state.step === 4, on = done && !!state.strip && way === "strip", ar = on ? state.strip.ar : state.vw / state.vh;
+  $("finals").hidden = $("card-strip").hidden = !done || !state.strip;
+  for (const w of ["strip", "main"]) $("show-" + w).setAttribute("aria-pressed", w === way);
+  $("strip").hidden = !on; vf.classList.toggle("strip-view", on);
+  if (state.stream) { vf.style.setProperty("--ar", ar); vf.style.setProperty("--ar-num", ar); }
+}
+for (const w of ["strip", "main"]) $("show-" + w).onclick = (e) => { showFinal(w); e.currentTarget.blur(); };     // blur: so Space still means the main button
 
 /* ---------- filters ---------- */
 /* the frame the buttons change: the one touched last, or the newest */
@@ -660,6 +753,7 @@ function refilter(list = state.frames) {
   const x = state.final.getContext("2d");
   x.drawImage(state.photo3, 0, 0); x.drawImage(state.layer, 0, 0);
   $("img-3").src = state.final.toDataURL("image/png");
+  makeStrip();
 }
 function changeFilter(by, f = chosen()) {
   if (f && state.frames.includes(f)) return;
@@ -678,9 +772,6 @@ $("filter-next").onclick = () => changeFilter(1);
 showFilter();
 
 /* ---------- UI ---------- */
-function setHint(t) { $("hint").hidden = !t; $("hint").textContent = t || ""; }
-const NO_FRAME = "Hold up both hands and spread your thumbs and index fingers to make a frame";
-const HINTS = ["", "Thumbs and index fingers are the corners. Pinch to change the filter, hold still to lock", "Frame locked. Show one open palm for the photo, or make another frame", "Main picture: show your open palm when you're ready", ""];
 /* the main button locks while a frame is being made, and otherwise takes the photos */
 let mainLocks = null;
 const locks = () => state.step === 1 || (state.step === 2 && !!(making().length || state.draft));
@@ -708,7 +799,8 @@ function refreshUI(rest = true) {
   $("card-3").hidden = step !== 4;
   $("btn-save").hidden = step !== 4;
   $("fits").hidden = step === 1;               // only once the frame is locked
-  if (!busy) setHint(HINTS[step]);
+  if (step !== 4 && state.strip) dropStrip(); else showFinal();
+  if (!busy && (step === 4 || !state.stream)) guide("");                // otherwise loop() keeps it up to date
 }
 function startOver() { Object.assign(state, { step: 1, photo3: null, final: null, layer: null, frames: [], draft: null, chosen: null, insideIndex: 0, insideWork: [] }); forgetHands(); refreshUI(); }
 $("btn-main").onclick = () => {
@@ -725,16 +817,17 @@ $("btn-back").onclick = () => {
     if (f.byMouse) state.draft = { q: f.box, look: f.look, view: f.view };
     if (state.frames.length) showPlaces(); else state.step = 1;
   } else state.step -= 1;
-  if (state.step === 2) { for (const f of state.frames) f.photo = f.layer = null; state.layer = null; state.insideIndex = 0; state.insideWork = []; }
+  if (state.step === 2) { for (const f of state.frames) f.photo = f.layer = f.panel = null; state.layer = null; state.insideIndex = 0; state.insideWork = []; }
   refreshUI();
 };
-$("save").onclick = $("btn-save").onclick = (e) => {
-  e.preventDefault();
-  state.final?.toBlob((b) => {
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `frame-booth-${Date.now()}.png` });
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  });
-};
+function saveFile(blob, name) {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${name}-${Date.now()}.png` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const saveMain = () => state.final?.toBlob((b) => b && saveFile(b, "frame-booth")), saveStrip = () => state.strip && saveFile(state.strip.blob, "frame-booth-strip");
+$("save").onclick = (e) => { e.preventDefault(); saveMain(); };
+$("save-strip").onclick = (e) => { e.preventDefault(); saveStrip(); };
+$("btn-save").onclick = () => (vf.classList.contains("strip-view") ? saveStrip() : saveMain());     // the one on screen
 /* ---------- choice once the frame is locked: the whole picture shrunk into the frame, or the exact piece behind it ---------- */
 let fit = "fit";
 function chooseFit(way) {

@@ -8,14 +8,16 @@ picture with the framed photo in place. Everything runs locally; photos never le
 
 This is a work in progress. Known problems right now:
 
-- **Image and filter quality need work.** See [BACKLOG.md](BACKLOG.md) for the specific clarity and resolution issues.
-- **Two-person tracking still needs validation after the latest fixes.** Earlier webcam use showed lag
-  and cross-person hand pairing; the cautious pairing and slower search have not been retested on a webcam.
-  The closer-camera bigger-frame behavior also still needs checking.
+- **The newest picture and filter changes have not been checked on a real webcam yet**, only on a simulated one. Without a fast
+  graphics card the live picture inside a frame is sharper than it was, but on a slow processor it is still soft.
+- **Two-person frames still need a try with two real people.** Earlier webcam use showed lag and frames that joined two people.
+  In simulation the joined frames are fixed, a fast computer shows no lag, and frames grow when the hands come closer, but none of
+  it has been checked on a webcam since.
+  The steps to try are in [BACKLOG.md](BACKLOG.md).
 
 ## Backlog
 
-Open work and the filter-quality requirements are tracked in [BACKLOG.md](BACKLOG.md). Completed changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+Open work is tracked in [BACKLOG.md](BACKLOG.md). Completed changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -35,6 +37,10 @@ the page must be opened from `localhost` for the camera to work.
 
 ## How it works
 
+A card on the camera picture always shows the next thing to do: a small drawing, a few big words and one short line. When there are
+hands but no frame it says what is in the way, such as *Show your other hand too* or *Move your hands apart*. While the booth waits
+for your palm it also suggests a pose. The card moves to the top when a frame reaches low, and it is never in a photo.
+
 To take a photo, lower your hands, then show one open palm for a second. That starts a countdown (3, 5
 or 8 seconds, set with the Timer dropdown), so you have time to put your hand down and pose. The
 buttons and `Space` still work too.
@@ -43,7 +49,7 @@ buttons and `Space` still work too.
    index fingers spread and it appears; lower your hands and it goes away. The tips of your
    thumbs and index fingers are the four corners and the frame follows them, so it can be any shape
    with four straight sides. The frame always looks flat, like a cut-out: its border has the same thickness on every side, so no side seems nearer. For a tall frame, turn your hands sideways and hold one above the other.
-   Moving your hands closer to the camera should make the frame bigger (untested). Hold still for 3 seconds and the frame locks by itself; the outline fills in
+   Moving your hands closer to the camera makes the frame bigger. Hold still for 3 seconds and the frame locks by itself; the outline fills in
    blue while you hold, and moving your hands restarts the 3 seconds. Small boxes mark every fingertip the booth sees, with
    how sure it is (`SIG`) and how many tips (`ID:TIP`) beside each hand. The small number under each box is where that fingertip is, across (`X`) or down (`Y`)
    the picture. Turn the numbers on or off with *Fingertip numbers* or the `N` key. When it is unsure, the frame stays at its last good place
@@ -55,7 +61,11 @@ buttons and `Space` still work too.
      stretched and as little as possible is cut off; how much depends on the frame's shape.
    - *Exact crop*: only the piece of the picture behind the frame, at its real size, as you saw it live.
 3. **Main picture** - the big shot. While you pose, the framed photo is shown live in its place;
-   after the countdown the combined picture is shown straight away. Click **Save PNG**.
+   after the countdown the combined picture is shown straight away.
+4. **Picture strip** - a moment later the booth turns everything into one tall print, with the main picture on top and
+   every inside photo under it. *Picture strip* and *Main picture* choose which one is on screen. Both have their own **Save PNG**
+   under the small pictures; in full screen the button saves the one you see. Up to three inside photos are stacked, more go
+   two next to each other.
 
 ### More than one frame
 
@@ -77,9 +87,9 @@ the corner stay. Press `F` or `Esc` to leave; the timer, filter names and small 
 ### Filters
 
 The picture inside the frame has one of 12 filters, shown live and saved in the final picture; the
-main picture around it is never changed. Every frame has its own filter, which is chosen while shaping
+main picture around it gets no filter; it is only brightened a little when the room is dim. Every frame has its own filter, which is chosen while shaping
 that frame and stays locked after the frame is fixed. Each filter has its own object around it, such as a
-desktop window, a CD case or a strip of film. The booth first takes a clean photo (the sharpest of a few
+desktop window, a postage stamp, a CD case or a comic cover, with its own lettering. The booth first takes a clean photo (the sharpest of a few
 frames in a row), then edits that photo at full size, so the saved picture is clearer than the live view.
 **Pinch** your thumb and index finger together, then open them, to move to the next filter while you shape
 the frame. Pinching restarts the 3-second hold. The `‹` `›` buttons also change the filter of the frame
@@ -116,6 +126,9 @@ If hand tracking is unavailable or you just want precision, set the shape with t
         marks.js             the boxes and readout on the fingertips
         fingers/             finds the five fingertips without the palm: finder.js, its network finder.bin,
                              and TensorFlow.js to run it
+        burst.js             merges the frames of one photo to remove grain in a dim room
+        guide.js             the card with drawings and short tips on the camera picture
+        strip.js             lays out the finished picture strip
         eyes.js              brightens the picture the hand tracker reads when the room is dim
         filters.js           draws the filter in the frame, live and for photos; detects the pinch
         filters/
@@ -126,26 +139,29 @@ If hand tracking is unavailable or you just want precision, set the shape with t
           heads.js           finds heads and faces
           people-worker.js   cuts people out of the picture, in the background
           dotgothic16.woff2  caption font (DotGothic16, SIL Open Font License)
+          bangers, cinzel, patrick-hand, yellowtail .woff2  lettering on the objects, from Google Fonts
+                             (SIL Open Font License; Yellowtail: Apache License 2.0)
         vendor/              MediaPipe files (downloaded by setup, git-ignored)
 
 ## Tech notes
 
 - Hand tracking: [MediaPipe](https://ai.google.dev/edge/mediapipe) Hand Landmarker (tasks-vision
-  0.10.21), GPU delegate with CPU fallback. It tracks 2 hands, and looks about twice a second for a second person; only then
+  0.10.21), GPU delegate, or the CPU when there is no real graphics card. It tracks 2 hands, and looks about twice a second for a second person; only then
   does it track 4, because that takes longer.
 - The frame is a 4-corner polygon. Its window, CD case and so on are drawn at even distances from its sides (`board` in `filters/windows.js`), without perspective. The inside photo is clipped to it at the same position and size as
   on screen, then cached as a layer reused for the live preview and the final image.
 - Hold-to-lock settings (hold time, how much movement is allowed) are the constants at the top of
   `app.js`. The locked shape is the middle of the last 5 readings, so one bad reading is ignored.
 - In step 1 the page shows the exact picture the hands were read from, so the corners sit on the
-  fingertips even if a reading is slow. The top right shows how many readings a second it manages;
+  fingertips even if a reading is slow. The top right shows how many readings a second it manages, at most one for each camera picture;
   below about 20, close other apps or check that the browser's graphics acceleration is on.
 - Filters that treat people and background differently use MediaPipe's selfie segmenter in a worker, on
   the processor so it doesn't hold up the camera view. The
-  live view draws only the part inside the frame, at the camera's own sharpness, and smaller when the
-  computer is slow or while hands shape the frame. Saved pictures are always full size.
+  live view draws only the part inside the frame, at the camera's own size when the computer can keep up. When it can't, the
+  picture gets smaller for a while, so the hand tracking stays quick. Saved pictures are always full size.
 - Pinch settings are the constants near the end of `filters.js`.
-- Output is a PNG at the camera's resolution (1920x1080 if the webcam has it), mirrored like a selfie view.
+- The main picture is a PNG at the camera's resolution (1920x1080 if the webcam has it), mirrored like a selfie view. The
+  picture strip holds it at that same size, so with a 1920x1080 webcam the strip is 2150 pixels wide.
 
 ## Troubleshooting
 

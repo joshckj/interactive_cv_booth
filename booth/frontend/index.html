@@ -31,13 +31,13 @@
       <div class="viewfinder" id="viewfinder">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
-        <div class="count" id="count"></div>
+        <img class="strip" id="strip" alt="Your picture strip: the main picture with the inside photos under it" hidden>
         <div class="flash" id="flash"></div>
         <div class="empty" id="empty">
           <button class="btn primary big" id="btn-cam">Start camera</button>
           <p id="empty-note">Your camera stays on this computer.</p>
         </div>
-        <div class="hint" id="hint" hidden></div>
+        <div class="guide" id="guide" role="status" hidden></div>
         <div class="filter-tag" id="filter-tag"></div>
         <button class="btn full-btn" id="btn-full">Full screen</button>
       </div>
@@ -45,15 +45,20 @@
 
     <aside class="panel">
       <ol class="steps" id="steps">
-        <li data-step="1"><b>1</b><div><h3>Place the frame</h3><p>Hold up both hands and a frame appears between them. The tips of your thumbs and index fingers are the 4 corners, so you can make any shape. Hold still for 3 seconds to lock it. Two people can each make one at the same time.</p></div></li>
-        <li data-step="2"><b>2</b><div><h3>Photos inside the frames</h3><p>Make more frames if you like. Then show one open palm: the photos are taken one after another, from frame 1 to the last. Pick Shrink to fit for the whole picture in the frame, or Exact crop for just the piece behind it.</p></div></li>
-        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>The big shot, with your framed photos in place. Show your palm again to take it.</p></div></li>
+        <li data-step="1"><b>1</b><div><h3>Place the frame</h3><p>Make a frame with both hands. Hold still for 3 seconds to lock it.</p></div><i data-pic="frame"></i></li>
+        <li data-step="2"><b>2</b><div><h3>Photos inside the frames</h3><p>Show one open palm for each photo. Or make more frames first.</p></div><i data-pic="palm"></i></li>
+        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Pose with your framed photos. Show your palm again.</p></div><i data-pic="look"></i></li>
       </ol>
 
       <div class="actions">
         <button class="btn primary" id="btn-main" disabled>Lock frame here</button>
         <button class="btn" id="btn-back" hidden>Move the frame</button>
         <button class="btn" id="btn-save" hidden>Save PNG</button>
+      </div>
+
+      <div class="fits" id="finals" role="group" aria-label="Finished picture on screen" hidden>
+        <button class="btn" id="show-strip" aria-pressed="true">Picture strip</button>
+        <button class="btn" id="show-main" aria-pressed="false">Main picture</button>
       </div>
 
       <div class="fits" id="fits" role="group" aria-label="Picture in the frame" hidden>
@@ -76,13 +81,23 @@
       <div class="cards">
         <figure class="card" id="card-1" hidden><img id="img-1" alt="Where the frame was locked"><figcaption>1 · Frame</figcaption></figure>
         <figure class="card" id="card-2" hidden><div id="insides"></div><figcaption>2 · Inside</figcaption></figure>
-        <figure class="card wide" id="card-3" hidden>
+        <figure class="card" id="card-strip" hidden>
+          <img id="img-strip" alt="Picture strip">
+          <figcaption>Strip <a id="save-strip" class="link" href="#">Save PNG</a></figcaption>
+        </figure>
+        <figure class="card" id="card-3" hidden>
           <img id="img-3" alt="Final">
-          <figcaption>Final <a id="save" class="link" href="#">Save PNG</a></figcaption>
+          <figcaption>Main <a id="save" class="link" href="#">Save PNG</a></figcaption>
         </figure>
       </div>
 
-      <p class="tip">Tip: for a tall frame, turn your hands sideways and hold one above the other. For a bigger one, move closer to the camera. Or use the mouse: drag to draw a frame, drag a corner to reshape it, drag inside to move it, scroll to resize, then click <b>Lock frame here</b>. Every frame has its own filter: pinch your thumb and index finger together to change it, or use the <kbd>←</kbd> <kbd>→</kbd> keys. With several frames, click one to choose which the buttons change. <kbd>Space</kbd> = main button, <kbd>F</kbd> = full screen, <kbd>N</kbd> = fingertip numbers, <kbd>C</kbd> = shrink to fit or exact crop.</p>
+      <ul class="tips" aria-label="Tips">
+        <li><i data-pic="pinch"></i><span><b>Pinch</b> for the next filter, while you make the frame</span></li>
+        <li><i data-pic="tall"></i><span><b>Tall frame:</b> one hand above the other. <b>Big frame:</b> closer to the camera</span></li>
+        <li><i data-pic="crowd"></i><span><b>Two people</b> can each make a frame at the same time</span></li>
+        <li><i data-pic="mouse"></i><span><b>Mouse:</b> drag to draw a frame, drag a corner to reshape it, scroll to resize. With several frames, click one to change its filter</span></li>
+      </ul>
+      <p class="tip"><kbd>Space</kbd> main button · <kbd>←</kbd> <kbd>→</kbd> filter · <kbd>C</kbd> shrink or crop · <kbd>F</kbd> full screen · <kbd>N</kbd> fingertip numbers</p>
     </aside>
   </main>
 </div>

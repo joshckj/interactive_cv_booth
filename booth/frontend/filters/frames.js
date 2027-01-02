@@ -15,7 +15,7 @@
    width, turn runs from -1 facing left to 1 facing right). heads.js finds them, side profiles included. glow picks the finish: "screen" (default) lights the
    whole picture like a TV, "edge", "inner" and "dust" light the person's outline instead (see k.aura). view {x, y, w, h} says where the whole camera view lies on the
    canvas when the photo is only the part around the frame. */
-import { enhance } from "./photo.js";
+import { enhance, sketch, finer } from "./photo.js";
 const TAU = Math.PI * 2;
 const rnd = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -78,9 +78,14 @@ function kit(c, W, H, q, t, src) {
     const f = src.photo.width / W, inBox = (s) => k.heads().map(({ head }) => ({ x: (head.x - box.x) * s, y: (head.y - box.y) * s, r: head.r * s }));
     k.byCard = false; k.pic = src.quick?.(src.photo, { x: box.x * f, y: box.y * f, w: box.w * f, h: box.h * f }, k.person(), inBox, o, src.tune);
     if (k.pic) k.byCard = true; else if (o.ascii) return false; else {
-      const { w, h, d } = k.sample(Math.min(Math.round(box.w * f), src.cells || 2400)), who = size(mask, w, h); who.x.drawImage(k.person(), 0, 0, w, h);
+      // live, only so many pixels are edited, and never more than a quarter: the rest of the detail comes from finer
+      const wide = Math.round(box.w * f), { w, h, d } = k.sample(src.cells ? wide * Math.min(.5, Math.sqrt(src.cells / (wide * box.h * f))) : Math.min(wide, 2400)), who = size(mask, w, h); who.x.drawImage(k.person(), 0, 0, w, h);
       const p = who.x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = p[i * 4 + 3];
-      enhance(d, m, inBox(w / box.w), src.cells ? { ...o, room: { ...o.room, blur: 0 } } : o, src.tune); work.x.putImageData(d, 0, 0); k.pic = work.c;
+      if (!src.cells) enhance(d, m, inBox(w / box.w), o, src.tune); else {
+        const was = new Uint8Array(w * h), a = d.data; for (let i = 0; i < was.length; i++) was[i] = a[i * 4] * .3 + a[i * 4 + 1] * .59 + a[i * 4 + 2] * .11;
+        sketch(d, work.c, m, inBox(w / box.w), o, src.tune); k.pic = was;
+      }
+      work.x.putImageData(d, 0, 0); k.pic = src.cells && !o.blocks ? finer(src.photo, { x: box.x * f, y: box.y * f, w: box.w * f, h: box.h * f }, work.c, k.pic, w, h, o, src.tune) : work.c;
     }
     k.inside(() => k.put(k.pic)); return true;
   };
@@ -192,8 +197,11 @@ function kit(c, W, H, q, t, src) {
 const blurTo = (img, x, y, w, h, nx, ny) => { const a = size(tmp(), nx * 8, ny * 8), b = size(tmp(), nx * 2, ny * 2), o = size(tmp(), nx, ny); a.x.drawImage(img, x, y, w, h, 0, 0, nx * 8, ny * 8); b.x.drawImage(a.c, 0, 0, nx * 2, ny * 2); o.x.drawImage(b.c, 0, 0, nx, ny); return o.c; };
 const starPath = (c, r, w = .16) => { c.beginPath(); for (let i = 0; i < 4; i++) { const A = i * TAU / 4, B = A + TAU / 8, D = A + TAU / 4; c.lineTo(Math.cos(A) * r, Math.sin(A) * r); c.quadraticCurveTo(Math.cos(B) * w * r, Math.sin(B) * w * r, Math.cos(D) * r, Math.sin(D) * r); } };
 
+/* A filter window has to look like clear glass. What made it look fogged was tone, not sharpness: faces were set so bright (bright .7 and up) that pale
+   walls and clothes went white, and `fade` turned black into grey. So keep bright near .64 and fade near 0, except where a look is meant to be faded
+   (Old TV, Vintage booth, and a little in Dizzy). */
 // The cute looks keep the camera detail. Their colour grade and drawn light provide the dreaminess.
-const dreamy = (shadow, high, mid, amount) => ({ con: .02, sat: .8, sharp: 1, clear: .3, fade: 8, bright: .76, tones: [shadow, high, amount], mids: [mid, .2], room: { blur: 0 } });
+const dreamy = (shadow, high, mid, amount) => ({ con: .16, sat: .95, sharp: 1, clear: .3, fade: 0, bright: .64, tones: [shadow, high, amount], mids: [mid, .2], room: { blur: 0 } });
 
 const FRAMES = [
 /* ---------- cute: almost the original photo, a light colour behind, and one princess's symbol as a halo ---------- */
@@ -201,13 +209,13 @@ const FRAMES = [
   draw(k) { const { u, t } = k; k.develop(dreamy("#2f58b8", "#dcebff", "#8fb4f2", .34)); const n = 24;
     k.behind({ tint: "#5584e2", wash: .16, halo: "#a9cdff", haloA: .22, shine: ["#5f9dff", .75, "#a9d2ff"], ink: "#2f64d0", inkA: .6, res: 1,
       near: (x) => { x.fillStyle = "#fff"; k.halos(x, (x, m) => { x.fillStyle = "#e2f1ff"; for (let i = 0; i < n; i++) { const a = (i + .5) / n * TAU; const z = .165 * (1 + Math.sin(t * 1.2 - i / n * TAU * 2 + m) * .1); x.save(); x.translate(Math.cos(a) * 1.6, Math.sin(a) * 1.6); x.scale(.72, 1); starPath(x, z, .36); x.fill(); x.restore(); } }); x.fillStyle = "#fff"; for (let i = 0; i < 18; i++) { const p = k.at(rnd(i), rnd(i + 90) * .8); x.globalAlpha = .3 + .4 * Math.abs(Math.sin(t * .7 + i)); x.beginPath(); x.arc(p.x, p.y, u * (.25 + rnd(i + 5) * .35), 0, TAU); x.fill(); } x.globalAlpha = 1; } });
-    k.frame({ glow: .32 }); } },
+    k.frame({ glow: .12 }); } },
 { id: "fairy-garden", set: "cute", name: "Fairy garden", look: "Lyna's magic. Soft garden light fills the space behind you, with a few glowing petals drifting past.", pose: "Turn one shoulder forward and look back over it.",
   draw(k) { const { u, t } = k; k.develop(dreamy("#1f6b4c", "#fff4bf", "#a8d98c", .34));
     const petal = (x, r) => { x.beginPath(); x.moveTo(0, -r); x.bezierCurveTo(r * .75, -r * .25, r * .5, r * .55, 0, r); x.bezierCurveTo(-r * .5, r * .55, -r * .75, -r * .25, 0, -r); };
     k.behind({ tint: "#8fd0a4", wash: .16, halo: "#dcffe2", haloA: .22, shine: ["#8dffb4", 1], ink: "#4fb67a", inkA: .5, res: 1,
       near: (x) => { [[.1, .12, 1.7, .6], [.5, .07, 1.3, 1.1], [.93, .62, 1.6, .4], [.7, .1, 1.1, -.7], [.05, .5, 1.3, -.5]].forEach(([a, b, r, q], i) => { const d = k.at(a, b + Math.sin(t * .4 + i * 2) * .015); x.save(); x.translate(d.x, d.y); x.rotate(q + Math.sin(t * .3 + i) * .2); x.fillStyle = "#fff"; petal(x, u * r); x.fill(); x.restore(); }); } });
-    k.frame({ glow: .32 }); } },
+    k.frame({ glow: .12 }); } },
 { id: "compass-star", set: "cute", name: "Compass star", look: "Carissa's compass, as an engraved halo. Everyone in the frame gets their own, with double rings, star signs and eight points, and it follows their head even in side profile.", pose: "Face the camera straight on, palms open at your sides.",
   draw(k) { const { t } = k; k.develop(dreamy("#5a35a0", "#ffe3bd", "#c79cf0", .36));
     // small invented signs, not a real alphabet
@@ -221,11 +229,11 @@ const FRAMES = [
         for (let i = 0; i < 48; i++) if (i % 6) line(i / 48 * TAU, 37.4, i % 2 ? 39.4 : 42.5, i % 2 ? .35 : .5);
         for (let i = 0; i < 8; i++) { x.save(); x.rotate(i / 8 * TAU); const big = i % 2 === 0, r = big ? 52 : 45, w = big ? 2.9 : 2; x.beginPath(); x.moveTo(0, -r); x.quadraticCurveTo(w * .3, -38 - (r - 38) * .35, w, -38); x.lineTo(0, -35); x.lineTo(-w, -38); x.quadraticCurveTo(-w * .3, -38 - (r - 38) * .35, 0, -r); x.fill(); if (big) { x.lineWidth = .5; x.beginPath(); x.moveTo(-3.6, -39.4); x.quadraticCurveTo(-3.4, -42.6, -.9, -42.4); x.moveTo(3.6, -39.4); x.quadraticCurveTo(3.4, -42.6, .9, -42.4); x.stroke(); x.save(); x.translate(0, -30.4); x.scale(.75, 1); starPath(x, 3.3, .3); x.fill(); x.restore(); } x.restore(); }
         for (let i = -4; i <= 4; i++) { x.save(); x.rotate(i * .19); const h = i % 2 ? 2.4 : 4.4; x.beginPath(); x.moveTo(0, -24.4 + h); x.lineTo(.75, -24.6); x.lineTo(0, -25.4); x.lineTo(-.75, -24.6); x.fill(); x.restore(); } }) });
-    k.frame({ glow: .32 }); } },
+    k.frame({ glow: .12 }); } },
 
 /* ---------- cool: recorded by a machine ---------- */
 { id: "black-and-white", set: "cool", name: "Black and white", look: "A clean black and white photo with deep blacks and bright skin. Nothing else.", pose: "Laugh at something off camera.",
-  draw(k) { k.develop({ con: .4, sat: 0, clear: .35, fade: 20, bright: .72, grain: 8, room: { dim: .94 } });
+  draw(k) { k.develop({ con: .4, sat: 0, clear: .35, fade: 5, bright: .65, grain: 6, room: { dim: .94, blur: 0 } });
     k.frame(); } },
 { id: "old-tv", set: "cool", name: "Old TV", look: "A faded colour film on a small old television. Plum shadows, rich reds, creamy skin, big soft pixels and clear scanlines.", pose: "Look straight into the camera with your fingertips together, like the opening shot of a film.",
   draw(k) { const { c, u, box } = k; k.develop({ map: ["#21122a", "#47263f", "#86504c", "#c88f70", "#efcba0", "#fff2d2"], mapMix: .5, con: .2, sat: .85, bright: .7, fade: 30, grain: 7, room: { dim: .92 } });
@@ -233,13 +241,13 @@ const FRAMES = [
     k.inside(() => { const st = Math.max(3, u * 1.25); c.fillStyle = "rgba(28,8,30,.17)"; for (let y = box.y; y < box.y + box.h; y += st) c.fillRect(box.x, y, box.w, st * .45); });
     k.frame({ glow: .26 }); } },
 { id: "glitch", set: "cool", name: "Glitch", look: "A paused video. Colours split apart toward the edges while the face stays sharp.", pose: "Hold completely still, as if someone pressed pause.",
-  draw(k) { const { c, u, t, box } = k, line = .79 + .03 * Math.sin(t * .7), b = Math.floor(t * 6); k.develop({ con: .18, sat: .75, tones: ["#2a2c8c", "#d8fff4", .3], mids: ["#7fa6d8", .1], fade: 34, bright: .72, room: { blur: 0 }, shift: (x, y) => { const j = Math.abs(y - line) < .018 ? (rnd(Math.floor(y * 140) + b) - .5) * .09 : 0; return [.0095 + j, -.0095 + j]; }, split: [.0095, line, b % 97, 0] });
+  draw(k) { const { c, u, t, box } = k, line = .79 + .03 * Math.sin(t * .7), b = Math.floor(t * 6); k.develop({ con: .18, sat: .75, tones: ["#2a2c8c", "#d8fff4", .3], mids: ["#7fa6d8", .1], fade: 9, bright: .64, room: { blur: 0 }, shift: (x, y) => { const j = Math.abs(y - line) < .018 ? (rnd(Math.floor(y * 140) + b) - .5) * .09 : 0; return [.0095 + j, -.0095 + j]; }, split: [.0095, line, b % 97, 0] });
     k.inside(() => { const st = Math.max(3, u * 1.1); c.fillStyle = "rgba(16,12,52,.09)"; for (let y = box.y; y < box.y + box.h; y += st) c.fillRect(box.x, y, box.w, st * .42); });
     k.frame(); } },
 
 /* ---------- interesting: moody selfie filters, and comic print ---------- */
 { id: "dizzy", set: "interesting", name: "Dizzy", look: "Sickly green-gold light, deep shadows and smooth skin. The room sways and doubles while your stare stays locked.", pose: "Chin down, eyes up, no smile.",
-  draw(k) { const { c, u, t, box } = k; k.develop({ map: ["#0a130b", "#2c3d26", "#7d8a52", "#c5c988", "#f4f2c0", "#fffde6"], mapMix: .52, con: .22, sat: .85, bright: .7, fade: 26, grain: 5, room: { dim: .9, blur: .2 } });
+  draw(k) { const { c, u, t, box } = k; k.develop({ map: ["#0a130b", "#2c3d26", "#7d8a52", "#c5c988", "#f4f2c0", "#fffde6"], mapMix: .52, con: .26, sat: .85, bright: .62, fade: 14, grain: 5, room: { dim: .9, blur: 0 } });
     // everything sways and doubles a little; the sharp picture stays underneath, so the stare holds
     const dx = Math.sin(t * 1.1) * u * 2.6, dy = Math.cos(t * .8) * u * 1.4;
     if (k.src.lite) k.inside(() => { c.globalAlpha = .16; k.put(k.pic, dx, dy); c.globalAlpha = .14; k.put(k.pic, -dx, -dy); }); else {
@@ -250,7 +258,7 @@ const FRAMES = [
     k.sculpt("#fffbd0", "#0b1a0c", .35); k.inside(() => k.fill(k.ring("#0a140a", 1, 40, 100), "multiply", .45));
     k.frame(); } },
 { id: "cat-doodle", set: "interesting", name: "Cat doodle", look: "A dim bedroom selfie with cat ears, cheeks and whiskers drawn on in white pen. Everyone gets their own, fitted to their face.", pose: "Tilt your head back a little and look bored.",
-  draw(k) { const { c } = k; k.develop({ con: .28, sat: .62, sharp: .8, tones: ["#4a2f6b", "#ffdcd2", .34], mids: ["#c89ab0", .16], fade: 34, bright: .68, grain: 5, room: { dim: .86, blur: .3 } }); k.sculpt("#fff0ea", "#1c1428", .32);
+  draw(k) { const { c } = k; k.develop({ con: .28, sat: .8, sharp: 1, tones: ["#4a2f6b", "#ffdcd2", .34], mids: ["#c89ab0", .16], fade: 8, bright: .6, grain: 4, room: { dim: .86, blur: 0 } }); k.sculpt("#fff0ea", "#1c1428", .32);
     // measured from fkyl's example: across in half face widths (each side has its own), up and down in eye-to-mouth distances
     const all = k.fits(); k.pen((x) => { for (const f of all) { x.save();
       // stay on this person's side: never reach further than a third of the way to the next face
@@ -288,12 +296,12 @@ const FRAMES = [
       for (let i = 0; i < 24; i++) { const p = k.at(rnd(i + 130), rnd(i + 700)); c.globalAlpha = .2 + rnd(i + 7) * .3; c.beginPath(); c.arc(p.x, p.y, u * (.1 + rnd(i + 90) * .16), 0, TAU); c.fill(); } c.globalAlpha = 1; });
     k.frame(); } },
 { id: "big-pixels", set: "interesting", name: "Big pixels", look: "The whole picture breaks into big square blocks of colour. Up close it's a mosaic, from across the room it's you.", pose: "Make a bold shape with your arms, because small details disappear.",
-  draw(k) { const { c, box } = k; k.develop({ con: .15, sat: 1, bright: .72, fade: 24, room: { dim: .94, sat: .9, blur: 0 } });
+  draw(k) { const { c, box } = k; k.develop({ blocks: true, con: .2, sat: 1.05, bright: .65, fade: 6, room: { dim: .94, sat: .9, blur: 0 } });
     const nx = 38, s = box.w / nx, ny = Math.ceil(box.h / s), full = size(tmp(), nx * 8, ny * 8); full.x.drawImage(k.pic, 0, 0, k.pic.width, k.pic.height, 0, 0, nx * 8, box.h / s * 8); const t = blurTo(full.c, 0, 0, nx * 8, ny * 8, nx, ny);
     const blocks = (x) => { x.imageSmoothingEnabled = false; x.drawImage(t, box.x, box.y, nx * s, ny * s); x.imageSmoothingEnabled = true; }; k.inside(() => blocks(c)); k.pen(blocks); // again on top, so the edges of the blocks stay sharp
     k.frame({ glow: 0 }); } },
 { id: "comic", set: "interesting", name: "Comic print", look: "The photo printed as ink dots on warm paper, with only a blush of colour left.", pose: "Go for one big clear expression.",
-  draw(k) { const { c, u, box } = k; k.develop({ con: .32, sat: 1.05, bright: .74, clear: .5, sharp: 2, steps: 5, tones: ["#3a2470", "#fff0c8", .4], room: { blur: 0 }, dots: u * 1.12 });
+  draw(k) { const { c, u, box } = k; k.develop({ con: .32, sat: 1.05, bright: .68, clear: .5, sharp: 2, steps: 5, tones: ["#3a2470", "#fff0c8", .4], room: { blur: 0 }, dots: u * 1.12 });
     if (k.byCard) return k.frame();                     // the graphics card has already put the dots in
     // the ink: dots over the whole page, bigger where it is darker. They are smaller and lighter on people, so faces read
     if (k.pic !== work.c) { size(work, 480, 480 * box.h / box.w); work.x.drawImage(k.pic, 0, 0, work.c.width, work.c.height); }
