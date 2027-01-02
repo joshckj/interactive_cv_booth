@@ -17,14 +17,6 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 | Tint, shadow or glow outside the frame | The main picture around the frame should stay unchanged. |
 | Always tracking 4 hands | Each reading took about 1.8 times as long in tests, so 4 hands are tracked only when a second person is there. |
 
-## 2 January 2027
-
-- **Map and graph of the code** (`AGENTS.md`, `map/`, `graphify-out/`, `.claude/skills/`). Why: several people and agents now work on the booth, and
-  each had to read all of `app.js` to find out what a change would affect. `map/` has a short card for each part, laid out with the ICM method, and
-  `graphify-out/` is a graph of the code and the map that can be asked questions. No booth code changed. Start at `AGENTS.md`.
-  After a change, run `python -I map/_tools/cites.py` and `graphify update .`, or both fall behind the code.
-  Left out: graphify's automatic hooks, because they fail on a computer without graphify.
-
 ## 31 December 2026
 
 - **Picture strip** (`booth/frontend/strip.js`). After the main picture the booth makes one tall print: the main picture on top,

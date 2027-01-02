@@ -1,7 +1,0 @@
-# other people's code, and the tools' own files: they would drown the booth in the graph
-booth/frontend/vendor/
-booth/frontend/fingers/tf-*.min.js
-.claude/
-map/_templates/
-map/_tools/
-graphify-out/

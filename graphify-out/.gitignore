@@ -1,5 +1,0 @@
-# rebuilt on each computer
-cache/
-.graphify_partition_cache.json
-.graphify_labels.pending.json
-.graphify_build_state.json
