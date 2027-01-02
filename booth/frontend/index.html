@@ -31,7 +31,7 @@
       <div class="viewfinder" id="viewfinder">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
-        <img class="strip" id="strip" alt="Your picture strip: three finished pictures under each other" hidden>
+        <img class="strip" id="strip" alt="Your picture strip: the finished pictures under each other" hidden>
         <div class="flash" id="flash"></div>
         <div class="empty" id="empty">
           <button class="btn primary big" id="btn-cam">Start camera</button>
@@ -48,7 +48,7 @@
       <ol class="steps" id="steps">
         <li data-step="1"><b>1</b><div><h3>Place the frame</h3><p>Make a frame with both hands. Hold still for 3 seconds to lock it.</p></div><i data-pic="frame"></i></li>
         <li data-step="2"><b>2</b><div><h3>Photos inside the frames</h3><p>Show one open palm for each photo. Or make more frames first.</p></div><i data-pic="palm"></i></li>
-        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Pose with your framed photos. Show your palm again. Three pictures make a strip, each with new frames.</p></div><i data-pic="look"></i></li>
+        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Pose with your framed photos. Show your palm again. <span class="total-word">Three</span> pictures make a strip, each with new frames.</p></div><i data-pic="look"></i></li>
       </ol>
 
       <div class="guide-more" id="guide-more" hidden></div>
@@ -59,12 +59,20 @@
         <button class="btn" id="btn-save" hidden>Save</button>
       </div>
 
+      <div class="fits" id="totals" role="group" aria-label="Pictures on the strip">
+        <button class="btn" data-total="3" aria-pressed="true">3 pictures</button>
+        <button class="btn" data-total="4" aria-pressed="false">4 pictures</button>
+      </div>
+
       <div class="fits" id="finals" role="group" aria-label="Finished picture on screen" hidden>
         <button class="btn" data-way="strip" aria-pressed="true">Strip</button>
         <button class="btn" data-way="0" aria-pressed="false" aria-label="Picture 1">1</button>
         <button class="btn" data-way="1" aria-pressed="false" aria-label="Picture 2">2</button>
         <button class="btn" data-way="2" aria-pressed="false" aria-label="Picture 3">3</button>
+        <button class="btn" data-way="3" aria-pressed="false" aria-label="Picture 4" hidden>4</button>
       </div>
+
+      <div class="fits styles" id="styles" role="group" aria-label="Strip style" hidden></div>
 
       <div class="fits" id="fits" role="group" aria-label="Picture in the frame" hidden>
         <button class="btn" id="fit-fit" aria-pressed="true">Shrink to fit</button>
@@ -102,7 +110,7 @@
         <li><i data-pic="crowd"></i><span><b>Two people</b> can each make a frame at the same time</span></li>
         <li><i data-pic="mouse"></i><span><b>Mouse:</b> drag to draw a frame, drag a corner to reshape it, scroll to resize. With several frames, click one to change its filter</span></li>
       </ul>
-      <p class="tip"><kbd>Space</kbd> main button · <kbd>←</kbd> <kbd>→</kbd> filter · <kbd>C</kbd> shrink or crop · <kbd>F</kbd> full screen · <kbd>N</kbd> fingertip numbers</p>
+      <p class="tip"><kbd>Space</kbd> main button · <kbd>←</kbd> <kbd>→</kbd> filter, or the strip's style · <kbd>C</kbd> shrink or crop · <kbd>F</kbd> full screen · <kbd>N</kbd> fingertip numbers · <kbd>3</kbd> <kbd>4</kbd> pictures on the strip</p>
     </aside>
   </main>
 </div>

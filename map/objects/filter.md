@@ -23,7 +23,7 @@ Every look starts from the same clean photo edit, so pictures stay sharp and the
 
 ## Connected to
 
-- **used by:** [live-window](live-window.md), [photo](photo.md), [picture-strip](picture-strip.md)
+- **used by:** [live-window](live-window.md), [photo](photo.md)
 - **looks like but is not:** [frame](frame.md). `FRAMES` are filters
 
 ## If you change this

@@ -70,8 +70,9 @@ const CARDS = {
   photo: ({ n, all, whole }) => ({ pic: whole ? "whole" : "behind", title: all > 1 ? `Photo ${n} of ${all}` : "Look at the camera", text: whole ? "All of you goes in the frame" : "Stay behind the frame" }),
   smile: () => ({ pic: "look", title: "Look at the camera", text: "" }),
   strip: () => ({ pic: "strip", title: "Making your picture strip…", text: "" }),
+  saving: () => ({ pic: "strip", title: "Saving your strip…", text: "" }),
   next: ({ n, all }) => ({ pic: "look", title: `Picture ${n} of ${all} done`, text: "The next one starts by itself. Make new frames for it" }),
-  noStrip: () => ({ pic: "strip", title: "The strip couldn't be made", text: "Your three pictures are still here" }),
+  noStrip: () => ({ pic: "strip", title: "The strip couldn't be made", text: "Your pictures are still here" }),
 };
 const CALM_MS = 350;         // a new card must be wanted this long first, so the guide doesn't flicker while hands move about
 const POSE_MS = 4000;        // how long each pose idea stays

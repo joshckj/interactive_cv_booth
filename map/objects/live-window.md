@@ -20,7 +20,7 @@ Painting a filter and reading the hands compete for the same time. So the pictur
 - `handsTook` (`booth/frontend/filters.js:248`) and `easeLive` (`booth/frontend/filters.js:250`) lower it when hand reading gets slow.
 - `newView` (`booth/frontend/filters.js:153`) is what one frame needs to be painted. Each frame and each maker has its own.
 - `edit` (`booth/frontend/filters/live-photo.js:75`) does the photo edit on the graphics card. Without one, `sketch` (`booth/frontend/filters/photo.js:78`) and `finer` (`booth/frontend/filters/photo.js:103`) do it on the processor.
-- `drawFrames` (`booth/frontend/app.js:490`) lets locked frames take turns while another is being made, or when they are too much together (`tooMuch`).
+- `drawFrames` (`booth/frontend/app.js:472`) lets locked frames take turns while another is being made, or when they are too much together (`tooMuch`).
 
 ## Connected to
 

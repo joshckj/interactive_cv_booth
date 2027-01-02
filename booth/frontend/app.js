@@ -9,7 +9,8 @@ import { brighten, isDim, saw } from "./eyes.js";
 import { merge, liftDim } from "./burst.js";
 import { realCard } from "./filters/live-photo.js";
 import { guide, guideAway, guideBox, picture } from "./guide.js";
-import { pictureStrip, stripFonts } from "./strip.js";
+import { pictureStrip, stripFonts, STRIP_STYLES } from "./strip.js";
+import { drawCountdown, badge } from "./counts.js";
 
 const $ = (id) => document.getElementById(id);
 guideBox($("guide"), $("guide-more"));
@@ -34,7 +35,7 @@ const state = {
   final: null,        // main photo with them
   pictures: [],       // the finished pictures of this strip, first to last: {photo3, frames, seen, file, work}
                       //   seen: like final, for the screen. file: the detailed one, to save. work: the promise that makes it
-  strip: null,        // the picture strip as a file and its address, {blob, url, ar}, or null until it is made (strip.js)
+  strip: null,        // the finished strip in all its styles, {all, when, looks, files}, or null until the last picture is taken (makeStrip)
   makers: [],         // the pairs of hands in view (pairs.js), each making its own frame: see newMaker
   draft: null,        // the frame being drawn with the mouse: {q, look, view}. It stays without hands
   look: 0,            // the filter a new frame starts with: the one chosen last
@@ -46,8 +47,8 @@ const state = {
   tracking: false,    // hands are being read, so while a frame is made the picture they were read from is shown
 };
 
-/* a strip is this many full pictures, each with its own frames and its own background photo */
-const PICTURES = 3;
+/* a strip is 3 or 4 full pictures, each with its own frames and its own background photo. Chosen before the first one is finished */
+let pictures = 3;
 const NEXT_MS = 5000;      // a finished picture stays on screen this long before the next one starts
 const LEFT_MS = 90000;     // no hands for this long with a strip half done: the people have left, so the next ones start clean
 const round = () => state.pictures.length + (state.step === 4 ? 0 : 1);
@@ -430,7 +431,7 @@ function drawGhost(ctx, q) {
   ctx.stroke();
 }
 /* the outline fills in blue while the hands stay still, with the seconds left in the middle */
-function drawHold(ctx, q, ms) {
+function drawHold(ctx, q, ms, look) {
   const sides = q.map((p, i) => dist(p, q[(i + 1) % 4])), total = sides.reduce((a, b) => a + b, 0);
   let left = total * clamp(ms / HOLD_MS, 0, 1);
   ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y);
@@ -440,47 +441,28 @@ function drawHold(ctx, q, ms) {
   }
   ctx.lineWidth = Math.max(5, state.vw / 160); ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = "#2563eb"; ctx.stroke();
   const n = Math.max(1, Math.ceil((HOLD_MS - ms) / 1000));
-  drawCount(ctx, q, n, ms - (HOLD_MS - n * 1000), "Hold!");
+  drawCount(ctx, q, n, ms - (HOLD_MS - n * 1000), look, "Hold!");
 }
-/* The booth's own lettering, for countdowns and frame numbers: white letters, a pink edge, and a thin dark one so they stay clear on
-   a pink, white or busy picture. x is the middle and y the foot of the letters. hop: every other letter dances a little */
-const CUTE = '"Cherry Bomb One", "Arial Rounded MT Bold", system-ui, sans-serif';
-document.fonts?.load(`40px ${CUTE}`, "321 Pose!").catch(() => {});
-function lettering(ctx, text, px, x, y, hop = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.font = `${px}px ${CUTE}`; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
-  const all = ctx.measureText(text), wide = all.width, tall = all.actualBoundingBoxAscent, shine = ctx.createLinearGradient(0, -tall, 0, 0);
-  shine.addColorStop(0.45, "#ffffff"); shine.addColorStop(1, "#ffd9e8");
-  const parts = hop ? [...text].map((l, i) => ({ l, x: ctx.measureText(text.slice(0, i)).width + ctx.measureText(l).width / 2 - wide / 2, y: (i % 2 ? -1 : 1) * hop * px * 0.3, turn: (i % 2 ? 1 : -1) * hop })) : [{ l: text, x: 0, y: 0, turn: 0 }];
-  const each = (fn) => parts.forEach((p) => { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.turn); fn(p.l); ctx.restore(); });
-  // one layer for the whole word at a time, or an edge would lie on the letter beside it
-  for (const [width, colour, down] of [[0.27, "#6b1f47", 0.045], [0.27, "#6b1f47", 0], [0.2, "#ff5f9e", 0]]) { ctx.lineWidth = Math.max(2, px * (hop ? width + 0.04 : width)); ctx.strokeStyle = colour; each((l) => ctx.strokeText(l, 0, px * down)); }
-  ctx.fillStyle = shine; each((l) => ctx.fillText(l, 0, 0));
-  ctx.restore();
-}
-/* The countdown, with a word under it. It sits low in the frame, because the middle is where the face is of whoever is posing.
-   It leans with the frame, and each new number pops in. ms: how long this number has been up */
-function drawCount(ctx, q, n, ms, word = "Pose!") {
+/* The countdown, with a word under it. The number is exactly in the middle of the frame and leans with it. Every filter has its own
+   design, in counts.js. look: the frame's filter, or null for the main picture. ms: how long this number has been up */
+function drawCount(ctx, q, n, ms, look, word = "Pose!") {
   const c = centroid(q), sides = q.map((p, i) => dist(p, q[(i + 1) % 4])), short = Math.min((sides[0] + sides[2]) / 2, (sides[1] + sides[3]) / 2, area(q) / Math.max(...sides));
-  const size = Math.min(Math.max(short * 0.4, state.vh / 16), short * 0.62, state.vh * 0.25), under = size * 0.42;
+  const size = Math.min(Math.max(short * 0.4, state.vh / 16), short * 0.62, state.vh * 0.25);
   let lean = Math.atan2(q[1].y - q[0].y + q[2].y - q[3].y, q[1].x - q[0].x + q[2].x - q[3].x);
   while (lean > Math.PI / 4) lean -= Math.PI / 2; while (lean < -Math.PI / 4) lean += Math.PI / 2;
   // how far it is from the middle straight down to the edge of the frame
   const dx = -Math.sin(lean), dy = Math.cos(lean); let deep = Infinity;
   q.forEach((a, i) => { const b = q[(i + 1) % 4], ex = b.x - a.x, ey = b.y - a.y, det = ex * dy - ey * dx; if (Math.abs(det) < 1e-6) return; const t = (ex * (a.y - c.y) - ey * (a.x - c.x)) / det, k = (dx * (a.y - c.y) - dy * (a.x - c.x)) / det; if (t > 0 && k >= 0 && k <= 1) deep = Math.min(deep, t); });
   if (!Number.isFinite(deep)) deep = short / 2;
-  // the middle of the number is the middle of the frame, and the word goes under it. No word when it would be too small to read or run off the frame
-  const half = size * 0.36, word0 = half + under * 0.98, small = under < state.vh / 45 || word0 > deep * 0.96;
-  // a new number pops in big, so it's seen from a few steps back, then shrinks to leave more of the face free
-  const s = Math.min(1, ms / 280), rest = clamp(state.vh / 14 / size, 0.68, 1), e = clamp((ms - 380) / 260, 0, 1), pop = (1 + 2.4 * (s - 1) ** 3 + 1.4 * (s - 1) ** 2) * (1 - (1 - rest) * e * e * (3 - 2 * e));
+  // no word when it would be too small to read. A new number pops in big, so it's seen from a few steps back, then shrinks to leave more of the face free
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(lean);
-  ctx.save(); ctx.scale(pop, pop); lettering(ctx, `${n}`, size, 0, half); ctx.restore();
-  if (!small) lettering(ctx, word, under, 0, word0, 0.09);
+  drawCountdown(ctx, FILTERS[look]?.id, n, ms, { word, size, deep: deep * 0.96, small: size * 0.42 < state.vh / 45, rest: clamp(state.vh / 14 / size, 0.68, 1) });
   ctx.restore();
 }
 /* a small number just inside the top left corner: which photo is taken first, second and so on. Live only */
 function drawNumber(ctx, q, n) {
   const c = centroid(q), top = q.reduce((a, p) => (p.x + p.y < a.x + a.y ? p : a)), far = dist(top, c) || 1, size = clamp(far * 0.3, state.vw / 60, state.vw / 32), k = Math.min(0.5, (size * 1.5) / far);
-  lettering(ctx, `${n}`, size, top.x + (c.x - top.x) * k, top.y + (c.y - top.y) * k + size * 0.36);
+  badge(ctx, n, size, top.x + (c.x - top.x) * k, top.y + (c.y - top.y) * k);
 }
 const turn = { n: 0, of: -1 };
 /* The locked frames are windows with their filter, and the room around them stays as it is, so they look like they're really there.
@@ -494,7 +476,7 @@ function drawFrames(ctx, source, now, glued, share, busy) {
   state.frames.forEach((f, i) => {
     if (f.layer) { ctx.drawImage(f.layer, 0, 0); return; }
     if (!drawLive(ctx, f.view, f.look, source, f.box, now, { glued, total, still: turns && turn.n % open.length !== open.indexOf(f) })) frameBorder(ctx, f.box);
-    if (state.count && i === state.shot) drawCount(ctx, f.box, state.count.n, now - state.count.at);
+    if (state.count && i === state.shot) drawCount(ctx, f.box, state.count.n, now - state.count.at, f.look);
     else if (share > 1) drawNumber(ctx, f.box, i + 1);
   });
   return total;
@@ -524,7 +506,7 @@ function draw() {
     const total = drawFrames(ctx, source, now, glued, share, [...mine, state.draft].filter(Boolean).reduce((t, m) => t + areaOf(m.q, vw, vh), 0));
     for (const m of [...mine, state.draft].filter(Boolean)) {
       if (!drawLive(ctx, m.view, m.look, source, m.q, now, { glued, total })) drawGhost(ctx, m.q);
-      if (m !== state.draft && holdTime(m, now) > HOLD_SHOW_MS) drawHold(ctx, m.q, holdTime(m, now));
+      if (m !== state.draft && holdTime(m, now) > HOLD_SHOW_MS) drawHold(ctx, m.q, holdTime(m, now), m.look);
       if (m === state.draft) handles(ctx, m.q);
     }
     if (glued) {
@@ -537,7 +519,7 @@ function draw() {
   } else if (step === 4 && state.final) {
     ctx.drawImage((state.pictures[finalShown] || state.pictures.at(-1))?.seen || state.final, 0, 0);     // the combined picture, instead of the live camera
   }
-  if (step === 3 && state.count) drawCount(ctx, [{ x: 0, y: 0 }, { x: vw, y: 0 }, { x: vw, y: vh }, { x: 0, y: vh }], state.count.n, now - state.count.at, "Smile!");
+  if (step === 3 && state.count) drawCount(ctx, [{ x: 0, y: 0 }, { x: vw, y: 0 }, { x: vw, y: vh }, { x: 0, y: vh }], state.count.n, now - state.count.at, null, "Smile!");
   if (step === 2 || step === 3) drawPalm(ctx, now);
 }
 /* A pinch changes only a frame that is still being shaped. Locked frames keep their chosen filter. */
@@ -564,7 +546,7 @@ function loop() {
   }
   state.tracking = !!tracking;
   if (state.step < 3 && !state.busy) { const lock = locks(); if (lock !== mainLocks) labelMain(); $("btn-main").disabled = state.step === 1 && !making().length && !state.draft; }
-  if (state.step < 4 && !state.busy) { const now = performance.now(), [card, about] = state.step === 1 ? frameGuide(now) : palmGuide(now); guide(card, WITH_ROUND.has(card) ? { ...about, round: `${round()}/${PICTURES}` } : about, true); }
+  if (state.step < 4 && !state.busy) { const now = performance.now(), [card, about] = state.step === 1 ? frameGuide(now) : palmGuide(now); guide(card, WITH_ROUND.has(card) ? { ...about, round: `${round()}/${pictures}` } : about, true); }
   if (state.step === 1 && state.pictures.length && tracking) { if (state.hands.length || state.draft) seenHands = performance.now(); else if (performance.now() - seenHands > LEFT_MS) startOver(); }
   const live = state.busy ? (state.shot >= 0 ? [state.frames[state.shot].box] : []) : [...making().map((m) => m.q), ...(state.draft ? [state.draft.q] : [])];     // frames with something to see in them right now
   guideAway(Math.max(0, ...live.flat().map((p) => p.y)) / state.vh);
@@ -710,16 +692,28 @@ async function takePhoto3() {                 // the main picture, with the fram
   const pic = { photo3: state.photo3, frames: state.frames, seen: final, file: null, work: null };
   state.pictures.push(pic);
   state.step = 4; state.busy = false; finalShown = "strip"; refreshUI();   // show the combined picture straight away…
-  const last = state.pictures.length === PICTURES;
-  guide(last ? "strip" : "next", { n: state.pictures.length, all: PICTURES });
+  const last = state.pictures.length === pictures;
+  guide(last ? "strip" : "next", { n: state.pictures.length, all: pictures });
   await sleep(60); finish(pic);                              // …then make the detailed one, while it is being looked at
   if (last) makeStrip(); else nextTimer = setTimeout(nextPicture, NEXT_MS);
 }
 let nextTimer = 0;
+/* 3 or 4 pictures on the strip: only before the first one is finished, and remembered */
+function setTotal(n) {
+  if (state.pictures.length) return;
+  pictures = n === 4 ? 4 : 3;
+  for (const b of $("totals").querySelectorAll("button")) b.setAttribute("aria-pressed", +b.dataset.total === pictures);
+  for (const b of $("finals").children) b.hidden = +b.dataset.way >= pictures;
+  for (const e of document.querySelectorAll(".total-word")) e.textContent = pictures === 4 ? "Four" : "Three";
+  $("round").textContent = `Picture ${round()} of ${pictures}`;
+  try { localStorage.setItem("strip-pictures", pictures); } catch {}
+}
+for (const b of $("totals").querySelectorAll("button")) b.onclick = () => { setTotal(+b.dataset.total); b.blur(); };     // blur: so Space still means the main button
+try { setTotal(+localStorage.getItem("strip-pictures")); } catch { setTotal(3); }
 /* the next full picture of the strip starts with new frames. The finished one keeps its photos until the strip is done */
 function nextPicture() {
   clearTimeout(nextTimer);
-  if (state.step !== 4 || state.busy || state.pictures.length >= PICTURES) return;
+  if (state.step !== 4 || state.busy || state.pictures.length >= pictures) return;
   for (const f of state.frames) f.layer = null;
   newRound(); seenHands = performance.now();
 }
@@ -754,30 +748,54 @@ function showPictures() {
 /* ---------- the picture strip ---------- */
 let finalShown = "strip";                      // what step 4 shows: "strip", or the place of one of the pictures
 const asFile = (c) => new Promise((done) => c.toBlob(done, "image/jpeg", 0.92));
-/* Built from the finished pictures once the last one is taken */
+/* Once the last picture is taken, the strip is drawn in every style from small copies, so visitors see themselves in each one
+   straight away. The full-size file is only made when they save it */
+const LOOK_WIDE = 900;
+let stripStyle = STRIP_STYLES[0].id;
 async function makeStrip() {
   const all = [...state.pictures], turn = (makeStrip.turn = (makeStrip.turn || 0) + 1), stale = () => turn !== makeStrip.turn || state.step !== 4 || all.some((p, i) => state.pictures[i] !== p);
   dropStrip(); guide("strip");
   try {
-    await stripFonts();
-    await Promise.all(all.map((p) => p.work)); if (stale()) return;
-    const strip = pictureStrip({ pictures: all.map((p) => p.file || p.seen), looks: all.flatMap((p) => p.frames.map((f) => FILTERS[f.look].name)), date: today() });
-    const blob = await asFile(strip);
-    if (stale()) return;
-    if (!blob) throw new Error("too big to save");
-    state.strip = { blob, url: URL.createObjectURL(blob), ar: strip.width / strip.height };
-    $("strip").src = $("img-strip").src = state.strip.url;
+    await stripFonts(); if (stale()) return;
+    const when = new Date(), looks = {}, k = Math.min(1, LOOK_WIDE / state.vw);
+    const small = all.map((p) => { const c = Object.assign(document.createElement("canvas"), { width: Math.round(state.vw * k), height: Math.round(state.vh * k) }), x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(p.seen, 0, 0, c.width, c.height); return c; });
+    for (const { id } of STRIP_STYLES) {
+      const c = pictureStrip({ style: id, pictures: small, when }), blob = await asFile(c);
+      if (stale()) { freeLooks(looks); return; }
+      looks[id] = { url: URL.createObjectURL(blob), ar: c.width / c.height };
+    }
+    state.strip = { all, when, looks, files: {} };
+    for (const b of $("styles").children) b.firstChild.src = looks[b.dataset.style].url;
     guide("");
   } catch (e) { console.warn("picture strip:", e); if (!stale()) guide("noStrip"); }
   showFinal();
 }
-function dropStrip() { if (state.strip) URL.revokeObjectURL(state.strip.url); state.strip = null; showFinal(); }
+const freeLooks = (looks) => Object.values(looks).forEach((l) => URL.revokeObjectURL(l.url));
+function dropStrip() { if (state.strip) freeLooks(state.strip.looks); state.strip = null; showFinal(); }
+/* the full-size strip in one style, from the detailed pictures */
+async function stripFile({ all, when }, style) {
+  await Promise.all(all.map((p) => p.work)); await sleep(30);
+  const blob = await asFile(pictureStrip({ style, pictures: all.map((p) => p.file || p.seen), when }));
+  if (!blob) throw new Error("too big to save");
+  return blob;
+}
+function chooseStyle(id) { stripStyle = id; showFinal("strip"); }
+const stepStyle = (by) => { const n = STRIP_STYLES.length; chooseStyle(STRIP_STYLES[(STRIP_STYLES.findIndex((s) => s.id === stripStyle) + by + n) % n].id); };
+$("styles").replaceChildren(...STRIP_STYLES.map(({ id, name }) => {
+  const b = Object.assign(document.createElement("button"), { className: "btn" }); b.dataset.style = id;
+  b.append(Object.assign(new Image(), { alt: "" }), name);
+  b.onclick = () => { chooseStyle(id); b.blur(); };     // blur: so Space still means the main button
+  return b;
+}));
 /* the strip is tall, so the stage takes its shape while it is shown */
 function showFinal(way = finalShown) {
   finalShown = way;
-  const done = state.step === 4 && state.pictures.length === PICTURES, on = done && !!state.strip && way === "strip", ar = on ? state.strip.ar : state.vw / state.vh;
+  const done = state.step === 4 && state.pictures.length === pictures, on = done && !!state.strip && way === "strip", look = done && state.strip?.looks[stripStyle], ar = on ? look.ar : state.vw / state.vh;
   $("finals").hidden = $("card-strip").hidden = !done || !state.strip;
   for (const b of $("finals").children) b.setAttribute("aria-pressed", b.dataset.way === `${way}`);
+  $("styles").hidden = !on;
+  for (const b of $("styles").children) b.setAttribute("aria-pressed", b.dataset.style === stripStyle);
+  if (look) $("strip").src = $("img-strip").src = look.url;
   $("strip").hidden = !on; vf.classList.toggle("strip-view", on);
   if (state.stream) { vf.style.setProperty("--ar", ar); vf.style.setProperty("--ar-num", ar); }
 }
@@ -801,13 +819,13 @@ function refilter(list = state.frames) {
   if (state.step < 3) return;                                     // the other photos are still being taken
   state.layer = stackLayers(); showInsides();
   if (state.step !== 4) return;
-  // an unfinished strip: only this picture. A finished one: all three
-  for (const p of state.pictures.length === PICTURES ? state.pictures : state.pictures.slice(-1)) {
+  // an unfinished strip: only this picture. A finished one: all of them
+  for (const p of state.pictures.length === pictures ? state.pictures : state.pictures.slice(-1)) {
     const x = p.seen.getContext("2d"); x.drawImage(p.photo3, 0, 0);
     if (p.frames === state.frames) x.drawImage(state.layer, 0, 0); else for (const f of p.frames) x.drawImage(renderLayer(f.photo, f.box, f.look), 0, 0);
     p.file = null; finish(p);
   }
-  if (state.pictures.length === PICTURES) makeStrip();
+  if (state.pictures.length === pictures) makeStrip();
 }
 function changeFilter(by, f = chosen()) {
   if (f && state.frames.includes(f)) return;
@@ -831,7 +849,7 @@ let mainLocks = null;
 const locks = () => state.step === 1 || (state.step === 2 && !!(making().length || state.draft));
 function labelMain() {
   mainLocks = locks();
-  $("btn-main").textContent = ["", "Lock frame here", mainLocks ? "Lock frame here" : state.insideIndex > 0 ? "Take next inside photo" : state.frames.length > 1 ? "Take inside photos" : "Take inside photo", "Take main photo", state.pictures.length < PICTURES ? "Next picture" : "Start over"][state.step];
+  $("btn-main").textContent = ["", "Lock frame here", mainLocks ? "Lock frame here" : state.insideIndex > 0 ? "Take next inside photo" : state.frames.length > 1 ? "Take inside photos" : "Take inside photo", "Take main photo", state.pictures.length < pictures ? "Next picture" : "Start over"][state.step];
 }
 /* rest: a new step begins, so hands on their way down shouldn't count as pinches */
 function refreshUI(rest = true) {
@@ -847,23 +865,24 @@ function refreshUI(rest = true) {
   main.disabled = !state.stream || busy || (step === 1 && !making().length && !state.draft);
   labelMain(); showFilter();
   back.hidden = (step === 1 && !state.pictures.length) || busy;
-  $("round").textContent = `Picture ${round()} of ${PICTURES}`;
+  $("round").textContent = `Picture ${round()} of ${pictures}`;
   back.textContent = ["", "Start over", state.frames.length > 1 ? "Undo last frame" : "Move the frame", state.frames.length > 1 ? "Retake photos" : "Retake inside photo", "Retake main photo"][step];
   $("card-1").hidden = !state.frames.length;
   $("card-2").hidden = step < 3;
   $("card-3").hidden = !state.pictures.length; showPictures();
   $("btn-save").hidden = step !== 4;
+  $("totals").hidden = state.pictures.length > 0; $("totals").classList.toggle("later", step > 1);
   $("fits").hidden = step === 1;               // only once the frame is locked
   if (step !== 4 && state.strip) dropStrip(); else showFinal();
   if (!busy && (step === 4 || !state.stream)) guide("");                // otherwise loop() keeps it up to date
 }
-function startOver() { clearTimeout(nextTimer); state.pictures = []; resetViews(); newRound(); }
+function startOver() { clearTimeout(nextTimer); stripStyle = STRIP_STYLES[0].id; state.pictures = []; resetViews(); newRound(); }
 function newRound() { Object.assign(state, { step: 1, photo3: null, final: null, layer: null, frames: [], draft: null, chosen: null, insideIndex: 0, insideWork: [] }); forgetHands(); refreshUI(); }
 $("btn-main").onclick = () => {
   if (state.busy || !state.stream) return;
   const ready = [...making(), state.draft].filter(Boolean);
   if (state.step < 3 && (ready.length || state.step === 1)) lockFrames(ready);
-  else [null, null, takeInside, takePhoto3, state.pictures.length < PICTURES ? nextPicture : startOver][state.step]();
+  else [null, null, takeInside, takePhoto3, state.pictures.length < pictures ? nextPicture : startOver][state.step]();
 };
 $("btn-back").onclick = () => {
   if (state.busy) return;
@@ -885,7 +904,14 @@ function saveFile(blob, name) {
 }
 /* the detailed one, as soon as it is there */
 async function savePicture(i) { const p = state.pictures[i]; await p?.work; const c = p && (p.file || p.seen), b = c && await asFile(c); if (b) saveFile(b, `frame-booth-${i + 1}`); }
-const saveStrip = () => state.strip && saveFile(state.strip.blob, "frame-booth-strip");
+async function saveStrip() {
+  const s = state.strip, style = stripStyle; if (!s) return;
+  guide("saving");
+  try {
+    saveFile(await (s.files[style] ||= stripFile(s, style)), "frame-booth-strip");
+    if (state.strip === s) guide("");
+  } catch (e) { console.warn("picture strip:", e); delete s.files[style]; if (state.strip === s) guide("noStrip"); }
+}
 $("save-strip").onclick = (e) => { e.preventDefault(); saveStrip(); };
 $("btn-save").onclick = () => (vf.classList.contains("strip-view") ? saveStrip() : savePicture(typeof finalShown === "number" ? finalShown : state.pictures.length - 1));     // the one on screen
 /* ---------- choice once the frame is locked: the whole picture shrunk into the frame, or the exact piece behind it ---------- */
@@ -920,7 +946,8 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.fullscreenEnabled) toggleFull();
   if (e.code === "KeyC" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && state.step > 1) chooseFit(fit === "fit" ? "crop" : "fit");
   if (e.code === "KeyN" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) setNumbers(!numbers.on);
-  if (/^Arrow(Left|Right)$/.test(e.code) && document.activeElement.tagName !== "SELECT") changeFilter(e.code === "ArrowRight" ? 1 : -1);
+  if (/^(Digit|Numpad)[34]$/.test(e.code) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement.tagName !== "SELECT") setTotal(+e.code.at(-1));
+  if (/^Arrow(Left|Right)$/.test(e.code) && document.activeElement.tagName !== "SELECT") (vf.classList.contains("strip-view") ? stepStyle : changeFilter)(e.code === "ArrowRight" ? 1 : -1);     // the finished strip: its style
   if (e.code === "Space" && !/SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); $("btn-main").click(); }
 });
 refreshUI();

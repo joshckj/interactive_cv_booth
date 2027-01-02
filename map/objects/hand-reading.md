@@ -15,11 +15,11 @@ The model shrinks what it gets to a small square before it looks for hands, so h
 
 ## Shape
 
-- `trackHands` (`booth/frontend/app.js:191`) takes in a finished reading. `startReading` (`booth/frontend/app.js:177`) sends off the next camera picture. The picture on screen is the one the hands were read from.
-- `loadHands` (`booth/frontend/app.js:93`) starts the readers: `loadReaders` and `readHands` in `hands.js`, which use `hands-worker.js`, or the page itself when workers fail. Without a real graphics card they run on the processor.
+- `trackHands` (`booth/frontend/app.js:192`) takes in a finished reading. `startReading` (`booth/frontend/app.js:178`) sends off the next camera picture. The picture on screen is the one the hands were read from.
+- `loadHands` (`booth/frontend/app.js:94`) starts the readers: `loadReaders` and `readHands` in `hands.js`, which use `hands-worker.js`, or the page itself when workers fail. Without a real graphics card they run on the processor.
 - `planViews` (`booth/frontend/views.js:68`) picks the part of the picture for each reader, around heads from the people finder (`seekHeads` in `filters.js`) or around hands. A reader with no hands sweeps the rest of the picture.
-- `many` (`booth/frontend/app.js:168`) holds whether there are two people. `ALONE_MS` (`booth/frontend/app.js:164`) decides when one is gone.
-- `strangers` (`booth/frontend/app.js:171`) spots a hand that may be someone else's.
+- `many` (`booth/frontend/app.js:169`) holds whether there are two people. `ALONE_MS` (`booth/frontend/app.js:165`) decides when one is gone.
+- `strangers` (`booth/frontend/app.js:172`) spots a hand that may be someone else's.
 - `brighten` (`booth/frontend/eyes.js:32`) makes the brighter copy the model reads in a dim room.
 
 ## Connected to

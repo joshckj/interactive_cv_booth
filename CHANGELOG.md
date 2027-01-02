@@ -18,9 +18,24 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 | A big instruction card on the camera picture (31 Dec) | It covered up to 12% of the picture. Now it is one short line, and the explanation is in the side panel. |
 | A countdown low in the frame, to keep off faces (31 Dec) | It looked off-centre. The number is now exactly in the middle and shrinks after it pops in. |
 | A strip with one main picture and its inside photos repeated under it (31 Dec) | We want three independent full pictures. |
+| The same pink countdown for every filter (31 Dec) | Each filter should have its own. The pink one is now only for Cat doodle. |
 | One hand model for 4 hands over the whole picture (30 Dec) | Each reading took about 1.8 times as long, and hands further back were too small to be found. Now each person has their own view. |
 
 ## 3 January 2027
+
+- **Every filter has its own countdown** (`booth/frontend/counts.js`, `drawCount` in `booth/frontend/app.js`), made of the same stuff as its frame: a film leader for Black and white, light bulbs for
+  Vintage booth, hearts that run out for Big pixels. Why: one pink style didn't suit the other eleven. Cat doodle keeps it. The same design also counts down the 3 seconds that lock a frame.
+  The main picture has no filter, so its countdown and the frame numbers are now plain white on dark. The number stays exactly in the middle of the frame.
+  They are only on the screen, never in a photo. Five small fonts came with it, each holding only the letters that are needed.
+- **Four styles for the strip** (`booth/frontend/strip.js`, `makeStrip`, `chooseStyle` and `saveStrip` in `booth/frontend/app.js`, `styles` in `booth/frontend/index.html`).
+  Why: visitors should choose how their strip looks. After the last picture they see their own strip as *Simple*, *Cute*, *Sci-fi* and *Old-timey*, and pick with the
+  buttons or the arrow keys. A new strip starts as Simple again. No style recolours the pictures, so the filters look the same on all of them.
+  The strip on screen is made from small copies, so it shows without waiting; the full-size file is made when somebody presses Save.
+  Dropped: the old pink and lilac strip, and the list of filter names at its foot.
+- **3 or 4 pictures on a strip** (`setTotal` in `booth/frontend/app.js`, `totals` in `booth/frontend/index.html`). Why: visitors should be able to choose. Buttons in the side panel and in full screen, or the keys `3` and `4`,
+  until the first picture is finished. The booth remembers the choice; it starts with 3.
+
+  Tested in Chrome with a sample photo as the webcam and frames drawn with the mouse: a whole round with 3 and one with 4 pictures, and all countdowns in wide, tall, tilted and very small frames. Not with a real webcam.
 
 - **Hands are read in the background** (`booth/frontend/hands.js`, `booth/frontend/hands-worker.js`, `startReading` and `trackHands` in `booth/frontend/app.js`). Why: the
   page stood still during every reading. On the laptop it was measured on, four hands took 31 ms of the 33 ms between two camera pictures, which

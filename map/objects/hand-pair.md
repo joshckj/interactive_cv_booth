@@ -18,7 +18,7 @@ Hands don't say whose they are. Every way of pairing them gets a cost, from dist
 - `pairUp` (`booth/frontend/pairs.js:67`) returns the pairs for this reading. A pair is settled after `SETTLED_MS` (`booth/frontend/pairs.js:4`) and then stays together.
 - `cost` (`booth/frontend/pairs.js:46`) is how unlikely a pair is. Two sure left hands or two sure right hands are never one person.
 - `match` (`booth/frontend/pairs.js:56`) picks the cheapest way, or none when it is within `PAIR_MARGIN` (`booth/frontend/pairs.js:10`) of the next.
-- `newMaker` (`booth/frontend/app.js:76`) is the record: `q` the corners or null, `look`, `view`, `pinch`, `hold`, and `spent` once its frame is locked.
+- `newMaker` (`booth/frontend/app.js:77`) is the record: `q` the corners or null, `look`, `view`, `pinch`, `hold`, and `spent` once its frame is locked.
 
 ## Connected to
 

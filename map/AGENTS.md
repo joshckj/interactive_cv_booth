@@ -14,7 +14,7 @@ The code is the source of truth. These cards point into it; they never replace i
 | a filter | a "look" | [filter](objects/filter.md) |
 | a photo that was taken | `bestShot`, a "layer" | [photo](objects/photo.md) |
 | the final strip | `pictureStrip` | [picture-strip](objects/picture-strip.md) |
-| instruction box and countdown | `guide`, `drawCount` | [guide-and-countdown](objects/guide-and-countdown.md) |
+| instruction box and countdown | `guide`, `drawCount`, `drawCountdown` | [guide-and-countdown](objects/guide-and-countdown.md) |
 
 ## How it moves
 

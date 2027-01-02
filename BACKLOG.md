@@ -14,11 +14,12 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
 - [ ] In a dim room the hands of two people are still found less reliably than in good light.
 - [ ] A person standing much further back isn't found while their hand is right next to a much bigger hand of the person in front. The rule that ignores a hand found twice (`sameHand` in `booth/frontend/closeup.js`) takes it for a mistake.
 
-- [ ] Try the three-picture strip with real visitors: is 5 seconds between pictures right, and is the whole round too long for a queue?
+- [ ] Try the strip with real visitors, with 3 and with 4 pictures: is 5 seconds between pictures right, and is the whole round too long for a queue?
 
 ## Recently completed
 
-- The strip holds three full pictures, each with its own frames and background photo.
+- Every filter has its own countdown, and visitors choose 3 or 4 pictures for the strip. Still to be seen on a real webcam.
+- The strip holds full pictures, each with its own frames and background photo.
 - Small instructions, a centred countdown, and brighter inside pictures saved with more detail.
 
 - Without a fast graphics card the live picture inside a frame is much sharper, at the camera's own size on a fast processor. Still to be tried on a real older computer.

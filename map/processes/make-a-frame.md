@@ -16,11 +16,11 @@ There is no frame until fingers make one, so it also tells visitors the booth ha
 
 ## Steps
 
-1. `shape` (`booth/frontend/app.js:314`) runs once per pair for each reading.
-2. `followTips` (`booth/frontend/app.js:248`) smooths the tips: calm when still, without lag when moving.
-3. `spawnFrame` (`booth/frontend/app.js:282`) lets a frame appear after `SPAWN_READINGS` (`booth/frontend/app.js:61`) good readings, or `SPAWN_APART` (`booth/frontend/app.js:62`) when the hands look like two different people's.
-4. `updateHold` (`booth/frontend/app.js:308`) restarts the timer when a corner moves more than `HOLD_MOVE` (`booth/frontend/app.js:58`).
-5. After `HOLD_MS` (`booth/frontend/app.js:56`), `lockFrames` (`booth/frontend/app.js:655`) puts it in the list.
+1. `shape` (`booth/frontend/app.js:315`) runs once per pair for each reading.
+2. `followTips` (`booth/frontend/app.js:249`) smooths the tips: calm when still, without lag when moving.
+3. `spawnFrame` (`booth/frontend/app.js:283`) lets a frame appear after `SPAWN_READINGS` (`booth/frontend/app.js:62`) good readings, or `SPAWN_APART` (`booth/frontend/app.js:63`) when the hands look like two different people's.
+4. `updateHold` (`booth/frontend/app.js:309`) restarts the timer when a corner moves more than `HOLD_MOVE` (`booth/frontend/app.js:59`).
+5. After `HOLD_MS` (`booth/frontend/app.js:57`), `lockFrames` (`booth/frontend/app.js:637`) puts it in the list.
 
 The mouse does the same with `state.draft` and the **Lock frame here** button.
 

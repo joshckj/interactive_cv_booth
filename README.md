@@ -55,7 +55,7 @@ buttons and `Space` still work too.
    the picture. Turn the numbers on or off with *Fingertip numbers* or the `N` key. When it is unsure, the frame stays at its last good place
    for up to about a second (`HOLDING`) instead of jumping. The boxes are never in a photo.
 2. **Photo inside the frame** - on screen the locked frame is a window: it shows exactly the piece of the
-   camera view it covers, with its filter. Show your palm and the countdown runs inside the frame. You then choose
+   camera view it covers, with its filter. Show your palm and the countdown runs inside the frame, in the style of its filter. You then choose
    what the photo puts in the frame, with the two buttons or the `C` key, also after it has been taken:
    - *Shrink to fit*: the whole camera picture, made smaller until it just fills the frame and tilted along with it. It is never
      stretched and as little as possible is cut off; how much depends on the frame's shape.
@@ -63,8 +63,8 @@ buttons and `Space` still work too.
 3. **Main picture** - the big shot. While you pose, the framed photo is shown live in its place;
    after the countdown the combined picture is shown straight away.
    It stays for 5 seconds (*Retake main photo* takes it again), then the next picture starts by itself.
-4. **Picture strip** - a strip holds **three full pictures**, each with its own frames and its own background photo, so steps 1 to 3
-   run three times. After the third one the booth puts them under each other in one tall print. *Strip*, *1*, *2* and *3* choose what is on
+4. **Picture strip** - a strip holds **three or four full pictures**, each with its own frames and its own background photo, so steps 1 to 3
+   run that many times. Choose *3 pictures* or *4 pictures* with the buttons or the keys `3` and `4`, until the first picture is finished. After the last one the booth puts them under each other in one tall print, and you choose its style with your own pictures in each: *Simple*, *Cute*, *Sci-fi* or *Old-timey* (buttons, or `←` and `→`). *Strip*, *1*, *2*, *3* and *4* choose what is on
    screen, and everything has its own **Save**; in full screen the button saves what you see. With a strip half done and no hands in view
    for 90 seconds, the booth starts over, so the next people don't get somebody else's pictures.
 
@@ -121,7 +121,8 @@ If hand tracking is unavailable or you just want precision, set the shape with t
         style.css            white modern UI + background design
         app.js               camera, hand tracking, hold-to-lock, preview, capture flow
         closeup.js           keeps the frame going when hands are too close for the hand tracker
-        cherry-bomb-one.woff2  countdown font (Cherry Bomb One from Google Fonts, SIL Open Font License)
+        counts.js            the countdowns, one design for each filter and a plain one for the main picture
+        cherry-bomb-one.woff2  title font, and the countdown of Cat doodle (Cherry Bomb One from Google Fonts, SIL Open Font License)
         pairs.js             sorts the hands into pairs, one pair for each person
         steady.js            holds the frame still while the tracking is unsure
         marks.js             the boxes and readout on the fingertips
@@ -129,7 +130,8 @@ If hand tracking is unavailable or you just want precision, set the shape with t
                              and TensorFlow.js to run it
         burst.js             merges the frames of one photo to remove grain in a dim room
         guide.js             the short line with a drawing on the camera picture, and the longer tips in the side panel
-        strip.js             lays out the finished picture strip
+        strip.js             draws the finished picture strip in its four styles
+        strip-fonts/         lettering on the strips (Google Fonts: Special Elite is Apache 2.0, the others OFL)
         eyes.js              brightens the picture the hand tracker reads when the room is dim
         filters.js           draws the filter in the frame, live and for photos; detects the pinch
         filters/
@@ -141,6 +143,7 @@ If hand tracking is unavailable or you just want precision, set the shape with t
           people-worker.js   cuts people out of the picture, in the background
           dotgothic16.woff2  caption font (DotGothic16, SIL Open Font License)
           bangers, cinzel, patrick-hand, yellowtail .woff2  lettering on the objects, from Google Fonts
+          anton, limelight, press-start-2p, shrikhand, vt323 .woff2  lettering of the countdowns, from Google Fonts (SIL Open Font License), only the letters they need
                              (SIL Open Font License; Yellowtail: Apache License 2.0)
         vendor/              MediaPipe files (downloaded by setup, git-ignored)
 
@@ -162,7 +165,7 @@ If hand tracking is unavailable or you just want precision, set the shape with t
   picture gets smaller for a while, so the hand tracking stays quick. Saved pictures are always full size.
 - Pinch settings are the constants near the end of `filters.js`.
 - Every picture is saved as a JPG at twice the camera's size (3840x2160 with a 1920x1080 webcam), mirrored like a selfie view, because whole photos are shrunk into the frames and would lose detail otherwise. The
-  picture strip holds them at that same size, so with a 1920x1080 webcam the strip is 4300 pixels wide.
+  picture strip holds them at that same size, so with a 1920x1080 webcam the strip is about 4300 to 4700 pixels wide, depending on its style.
 
 ## Troubleshooting
 
