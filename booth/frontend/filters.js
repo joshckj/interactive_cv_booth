@@ -129,20 +129,17 @@ export async function study(photo, look) {
 }
 /* a see-through picture the size of the photo with only the frame on it. It goes over the live
    view in step 3 and over the background photo at the end, so both look the same. */
-export function filteredLayer(photo, corners, look, place = photoPlace(corners, photo.width, photo.height)) {
-  const { width: w, height: h } = photo, q = upright(corners), r = around(q, w, h), part = canvas(r.w, r.h), m = onPart(place, r);
+export function filteredLayer(photo, corners, look) {
+  const all = canvas(photo.width, photo.height); addFrame(all.getContext("2d"), photo, corners, look); return all;
+}
+/* The same, drawn straight onto a picture. k: how much bigger that picture is than the photo. The whole photo is shrunk into the frame,
+   so on a picture twice the size the frame keeps twice the detail each way */
+export function addFrame(x, photo, corners, look, k = 1, place = photoPlace(corners, photo.width, photo.height)) {
+  const { width: w, height: h } = photo, q = upright(corners).map((p) => ({ x: p.x * k, y: p.y * k })), r = around(q, w * k, h * k), part = canvas(r.w, r.h), m = onPart(place, { x: r.x / k, y: r.y / k }, k);
   const px = part.getContext("2d"); px.imageSmoothingQuality = "high"; putPicture(px, photo, m, w, h);
   const people = placed(studied.get(photo) || live.people, m, w, h, r.w, r.h), on = q.map((p) => ({ x: p.x - r.x, y: p.y - r.y }));
   const inside = paint(canvas(r.w, r.h), part, look, on, 3.2, people, focusOf(people?.faces, on, r.w, r.h));
-  const all = canvas(w, h), x = all.getContext("2d");
   x.drawImage(inside, r.x, r.y); trim(x, FILTERS[look].id, q, 3.2, today());
-  return all;
-}
-
-/* the whole photo with its filter and the object around it, at its own size: for the picture strip */
-export function filteredPhoto(photo, look) {
-  const { width: w, height: h } = photo;
-  return filteredLayer(photo, [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], look, LIFE_SIZE);
 }
 
 /* For the live view: the same look, on only the part of the camera picture that the frame covers. That keeps it as sharp as
@@ -181,14 +178,20 @@ function askForPeople(now, source, mirror, vw, vh) {
   if (live.view.width !== w || live.view.height !== h) { live.view.width = w; live.view.height = h; }
   if (mirror) x.setTransform(-1, 0, 0, 1, w, 0); else x.setTransform(1, 0, 0, 1, 0, 0);
   x.drawImage(source, 0, 0, w, h);
-  findPeople(live.view, true).then((r) => { if (r) { live.person?.close(); live.person = r.person; live.heads = r.heads; if (live.people) live.people.person = r.person; } }).catch((e) => console.warn("people finder:", e)).finally(() => { live.busy = false; });
+  findPeople(live.view, true).then((r) => { if (r) { live.person?.close(); live.person = r.person; live.heads = r.heads; live.headsAt = now; if (live.people) live.people.person = r.person; } }).catch((e) => console.warn("people finder:", e)).finally(() => { live.busy = false; });
 }
+/* how many pixels of the view a frame covers, and whether frames that cover this many together would have to be drawn clearly softer than the camera */
+export const areaOf = (q, vw, vh) => { const r = around(q, vw, vh); return r.w * r.h; };
+export const tooMuch = (total) => live.most < total * 0.6;
+/* where the heads are, for the hand readers (views.js). Also asks when no frame is on screen. source: a mirrored picture */
+export function seekHeads(now, source, vw, vh) { if (now - live.asked > 800) askForPeople(now, source, false, vw, vh); return { heads: live.heads, at: live.headsAt }; }
 /* draws the filtered frame on ctx (full view size). Returns false when it couldn't, so the caller can draw a plain frame. */
 /* glued: source is the mirrored picture the hands were read from. Then it repaints every time, at a smaller size,
    so the frame never trails behind the fingertips.
-   me: the frame's newView(), look: its filter. share: how many frames are on screen, because they share the time there is.
+   me: the frame's newView(), look: its filter. total: how many pixels of the view are painted this round, all frames together (areaOf),
+   because they share the time there is.
    still: show the picture painted last time, for a frame that is waiting its turn. */
-export function drawLive(ctx, me, look, source, corners, now, { glued = false, share = 1, still = false } = {}) {
+export function drawLive(ctx, me, look, source, corners, now, { glued = false, total = 0, still = false } = {}) {
   if (!bigEnough(corners)) return false;
   const begun = performance.now();
   const vw = ctx.canvas.width, vh = ctx.canvas.height, q = upright(corners), key = look + q.map((p) => `${p.x | 0},${p.y | 0}`).join();
@@ -205,10 +208,10 @@ export function drawLive(ctx, me, look, source, corners, now, { glued = false, s
     live.called = now;
   }
   if (!me.at || !me.ready || (!still && (glued || (fresh && now - me.at > live.took * 0.6)))) {
-    const from = performance.now(), r = around(q, vw, vh), shown = (ctx.canvas.clientWidth || vw) * (globalThis.devicePixelRatio || 1) * 2 / vw;
+    const from = performance.now(), r = around(q, vw, vh), all = Math.max(total, r.w * r.h), shown = (ctx.canvas.clientWidth || vw) * (globalThis.devicePixelRatio || 1) * 2 / vw;
     // twice the size it has on screen, because the view is scaled once more by the page. Close to the camera's size it is that size: then nothing is scaled at all
-    const s = Math.min(shown > 0.85 ? 1 : Math.max(0.5, shown), Math.sqrt((glued ? live.quickMost : live.most) / share / (r.w * r.h)));
-    if (glued) live.used = r.w * r.h * s * s * share;
+    const s = Math.min(shown > 0.85 ? 1 : Math.max(0.5, shown), Math.sqrt((glued ? live.quickMost : live.most) / all));
+    if (glued) live.used = all * s * s;
     // sizes go in steps of 64 so a moving frame doesn't need new canvases all the time
     const w = Math.ceil(r.w * s / 64) * 64, h = Math.ceil(r.h * s / 64) * 64;
     if (me.cam.width !== w || me.cam.height !== h) for (const c of [me.cam, me.out]) { c.width = w; c.height = h; }
@@ -228,7 +231,7 @@ export function drawLive(ctx, me, look, source, corners, now, { glued = false, s
     // slow painting, or a view that has stopped moving smoothly because the graphics card is behind. Not when reading the hands is what takes so long
     const smooth = Math.max(20, live.hands * 1.9);
     if (!glued && (live.took > 25 || live.gap > smooth + 8)) {
-      if (!live.lite) live.lite = true; else if (live.most > 120000) live.most = Math.min(live.most, r.w * r.h * share) * 0.8;
+      if (!live.lite) live.lite = true; else if (live.most > 120000) live.most = Math.min(live.most, all) * 0.8;
       live.took = live.gap = 16; lessDetail(now);
     } else if (!glued && live.took < 16 && live.gap < smooth) live.most = moreDetail(live.most, now);
   }

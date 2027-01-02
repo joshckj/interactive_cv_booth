@@ -15,8 +15,8 @@ Frames are numbered in the order they lock, and that is the order their photos a
 
 ## Shape
 
-- `state` (`booth/frontend/app.js:20`) holds `frames`, a list of `{box, look, view, photo, layer}`. `box` is four corners, clockwise, in picture pixels.
-- `lockFrames` (`booth/frontend/app.js:641`) adds one. `tipsToQuad` (`booth/frontend/app.js:256`) turns four fingertips into corners.
+- `state` (`booth/frontend/app.js:21`) holds `frames`, a list of `{box, look, view, photo, layer}`. `box` is four corners, clockwise, in picture pixels.
+- `lockFrames` (`booth/frontend/app.js:655`) adds one. `tipsToQuad` (`booth/frontend/app.js:263`) turns four fingertips into corners.
 - `state.draft` is the frame being drawn with the mouse. It is not in the list until it is locked.
 
 ## Connected to

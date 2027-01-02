@@ -37,9 +37,9 @@ the page must be opened from `localhost` for the camera to work.
 
 ## How it works
 
-A card on the camera picture always shows the next thing to do: a small drawing, a few big words and one short line. When there are
-hands but no frame it says what is in the way, such as *Show your other hand too* or *Move your hands apart*. While the booth waits
-for your palm it also suggests a pose. The card moves to the top when a frame reaches low, and it is never in a photo.
+A short line on the camera picture always says the next thing to do, with a small drawing and which picture of the strip this is (`1/3`).
+When there are hands but no frame it says what is in the way, such as *Show your other hand too* or *Move your hands apart*. The longer
+explanation and the pose ideas are in the side panel, which full screen hides. The line moves to the top when a frame reaches low, and it is never in a photo.
 
 To take a photo, lower your hands, then show one open palm for a second. That starts a countdown (3, 5
 or 8 seconds, set with the Timer dropdown), so you have time to put your hand down and pose. The
@@ -62,10 +62,11 @@ buttons and `Space` still work too.
    - *Exact crop*: only the piece of the picture behind the frame, at its real size, as you saw it live.
 3. **Main picture** - the big shot. While you pose, the framed photo is shown live in its place;
    after the countdown the combined picture is shown straight away.
-4. **Picture strip** - a moment later the booth turns everything into one tall print, with the main picture on top and
-   every inside photo under it. *Picture strip* and *Main picture* choose which one is on screen. Both have their own **Save PNG**
-   under the small pictures; in full screen the button saves the one you see. Up to three inside photos are stacked, more go
-   two next to each other.
+   It stays for 5 seconds (*Retake main photo* takes it again), then the next picture starts by itself.
+4. **Picture strip** - a strip holds **three full pictures**, each with its own frames and its own background photo, so steps 1 to 3
+   run three times. After the third one the booth puts them under each other in one tall print. *Strip*, *1*, *2* and *3* choose what is on
+   screen, and everything has its own **Save**; in full screen the button saves what you see. With a strip half done and no hands in view
+   for 90 seconds, the booth starts over, so the next people don't get somebody else's pictures.
 
 ### More than one frame
 
@@ -76,7 +77,7 @@ buttons and `Space` still work too.
 - A pinch changes the filter only while those hands are shaping a frame. After a frame locks, its filter and the filter buttons are locked too.
 - *Undo last frame* takes back the newest one.
 
-If two people stand close or cross arms, frame creation may pause while the booth tries to tell their hands apart. The slower four-hand search runs less often to reduce camera pauses, so a second person can take longer to be detected.
+If two people stand close or cross arms, frame creation may pause while the booth tries to tell their hands apart. Each person gets their own zoomed view for the hand tracking, so both are found further back too, except very far back.
 
 Buttons let you redo a step: *Move the frame*, *Retake inside photo* (all of them if there are several), *Retake main photo*, or
 *Start over*.
@@ -127,7 +128,7 @@ If hand tracking is unavailable or you just want precision, set the shape with t
         fingers/             finds the five fingertips without the palm: finder.js, its network finder.bin,
                              and TensorFlow.js to run it
         burst.js             merges the frames of one photo to remove grain in a dim room
-        guide.js             the card with drawings and short tips on the camera picture
+        guide.js             the short line with a drawing on the camera picture, and the longer tips in the side panel
         strip.js             lays out the finished picture strip
         eyes.js              brightens the picture the hand tracker reads when the room is dim
         filters.js           draws the filter in the frame, live and for photos; detects the pinch
@@ -160,8 +161,8 @@ If hand tracking is unavailable or you just want precision, set the shape with t
   live view draws only the part inside the frame, at the camera's own size when the computer can keep up. When it can't, the
   picture gets smaller for a while, so the hand tracking stays quick. Saved pictures are always full size.
 - Pinch settings are the constants near the end of `filters.js`.
-- The main picture is a PNG at the camera's resolution (1920x1080 if the webcam has it), mirrored like a selfie view. The
-  picture strip holds it at that same size, so with a 1920x1080 webcam the strip is 2150 pixels wide.
+- Every picture is saved as a JPG at twice the camera's size (3840x2160 with a 1920x1080 webcam), mirrored like a selfie view, because whole photos are shrunk into the frames and would lose detail otherwise. The
+  picture strip holds them at that same size, so with a 1920x1080 webcam the strip is 4300 pixels wide.
 
 ## Troubleshooting
 

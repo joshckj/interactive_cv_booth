@@ -37,23 +37,26 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--in
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: #fff; }
 .empty p { margin: 0; color: var(--muted); font-size: 13px; }
-/* the guide: a drawing, a few big words, one line. Sizes follow the camera picture (cqw), so it can be read from a few steps back */
+/* the guide: one line with a drawing and a few words. Sizes follow the camera picture (cqw), so it can be read from a few steps back */
 .viewfinder { container-type: inline-size; }
-.guide { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0 auto; width: fit-content; display: flex; align-items: center; gap: clamp(10px, 1.4cqw, 26px); max-width: 94%; padding: clamp(6px, .8cqw, 14px) clamp(12px, 1.8cqw, 30px) clamp(6px, .8cqw, 14px) clamp(8px, 1cqw, 18px); background: #fffffff2; border: 1px solid var(--line); border-radius: clamp(16px, 2.2cqw, 34px); box-shadow: 0 6px 24px #0000002e; pointer-events: none; }
-.guide.high { top: 14px; bottom: auto; }
-.guide.high ~ .filter-tag { top: 24%; }
-.guide .pic { flex: none; width: clamp(64px, 10cqw, 180px); }
-.guide .words { display: grid; gap: .15em; }
-.guide .words b { font-size: clamp(15px, 2.35cqw, 40px); line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
-.guide .words span { font-size: clamp(12px, 1.6cqw, 27px); line-height: 1.25; color: #4b5563; }
-.guide .pose { display: flex; align-items: center; gap: clamp(6px, .8cqw, 14px); padding-left: clamp(10px, 1.4cqw, 26px); border-left: 1px solid var(--line); font-size: clamp(12px, 1.6cqw, 27px); line-height: 1.2; font-weight: 600; }
-.guide .pose svg { flex: none; width: clamp(52px, 8cqw, 145px); }
-.guide .pose span { width: 6.2em; }
-.guide .pose i { display: block; font-style: normal; font-weight: 400; font-size: .85em; color: var(--muted); }
-.guide.small .pic { width: clamp(44px, 6.2cqw, 112px); }
-.guide.small .words b { font-size: clamp(14px, 1.95cqw, 33px); }
-.guide.small .words span { font-size: clamp(12px, 1.4cqw, 24px); }
-@container (max-width: 560px) { .guide .pose { display: none; } .guide.high { top: 54px; } }
+.guide { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 auto; width: fit-content; display: flex; align-items: center; gap: clamp(6px, .6cqw, 12px); max-width: 94%; padding: clamp(3px, .3cqw, 6px) clamp(12px, 1.1cqw, 22px) clamp(3px, .3cqw, 6px) clamp(8px, .7cqw, 14px); background: #fffffff2; border-radius: 999px; box-shadow: 0 3px 12px #00000026; pointer-events: none; }
+.guide.high { top: 12px; bottom: auto; }
+.guide.high ~ .filter-tag { top: 9%; }
+.guide .pic { flex: none; width: clamp(30px, 2.7cqw, 52px); }
+.guide b { font-size: clamp(14px, 1.4cqw, 27px); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.guide i { font-style: normal; font-size: clamp(12px, 1.15cqw, 22px); font-weight: 600; color: var(--muted); }
+@container (max-width: 560px) { .guide.high { top: 54px; } .guide b { white-space: normal; } }
+/* the longer explanation and the pose ideas, in the side panel */
+.guide-more { padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; font-size: 13px; color: var(--muted); }
+.guide-more p { margin: 0; }
+.guide-more .pose { display: flex; align-items: center; gap: 12px; color: var(--ink); font-weight: 600; }
+.guide-more p:not([hidden]) + .pose { margin-top: 8px; }
+.guide-more .pose svg { flex: none; width: 62px; }
+.guide-more .pose i { display: block; font-style: normal; font-weight: 400; color: var(--muted); }
+#round { font-size: 15px; margin-bottom: -8px; }
+#pictures { display: grid; gap: 6px; padding: 6px 6px 0; }
+#pictures div { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+#pictures canvas { width: 62%; border-radius: 6px; }
 svg .grow, svg .fill { stroke-dasharray: 100; animation: fill 2.6s ease-in-out infinite; }
 svg .blink { animation: blink 1.4s ease-in-out infinite alternate; }
 .panel svg * { animation: none !important; stroke-dashoffset: 0; }

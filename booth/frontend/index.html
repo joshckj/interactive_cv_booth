@@ -31,7 +31,7 @@
       <div class="viewfinder" id="viewfinder">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
-        <img class="strip" id="strip" alt="Your picture strip: the main picture with the inside photos under it" hidden>
+        <img class="strip" id="strip" alt="Your picture strip: three finished pictures under each other" hidden>
         <div class="flash" id="flash"></div>
         <div class="empty" id="empty">
           <button class="btn primary big" id="btn-cam">Start camera</button>
@@ -44,21 +44,26 @@
     </section>
 
     <aside class="panel">
+      <b id="round"></b>
       <ol class="steps" id="steps">
         <li data-step="1"><b>1</b><div><h3>Place the frame</h3><p>Make a frame with both hands. Hold still for 3 seconds to lock it.</p></div><i data-pic="frame"></i></li>
         <li data-step="2"><b>2</b><div><h3>Photos inside the frames</h3><p>Show one open palm for each photo. Or make more frames first.</p></div><i data-pic="palm"></i></li>
-        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Pose with your framed photos. Show your palm again.</p></div><i data-pic="look"></i></li>
+        <li data-step="3"><b>3</b><div><h3>Main picture</h3><p>Pose with your framed photos. Show your palm again. Three pictures make a strip, each with new frames.</p></div><i data-pic="look"></i></li>
       </ol>
+
+      <div class="guide-more" id="guide-more" hidden></div>
 
       <div class="actions">
         <button class="btn primary" id="btn-main" disabled>Lock frame here</button>
         <button class="btn" id="btn-back" hidden>Move the frame</button>
-        <button class="btn" id="btn-save" hidden>Save PNG</button>
+        <button class="btn" id="btn-save" hidden>Save</button>
       </div>
 
       <div class="fits" id="finals" role="group" aria-label="Finished picture on screen" hidden>
-        <button class="btn" id="show-strip" aria-pressed="true">Picture strip</button>
-        <button class="btn" id="show-main" aria-pressed="false">Main picture</button>
+        <button class="btn" data-way="strip" aria-pressed="true">Strip</button>
+        <button class="btn" data-way="0" aria-pressed="false" aria-label="Picture 1">1</button>
+        <button class="btn" data-way="1" aria-pressed="false" aria-label="Picture 2">2</button>
+        <button class="btn" data-way="2" aria-pressed="false" aria-label="Picture 3">3</button>
       </div>
 
       <div class="fits" id="fits" role="group" aria-label="Picture in the frame" hidden>
@@ -83,11 +88,11 @@
         <figure class="card" id="card-2" hidden><div id="insides"></div><figcaption>2 · Inside</figcaption></figure>
         <figure class="card" id="card-strip" hidden>
           <img id="img-strip" alt="Picture strip">
-          <figcaption>Strip <a id="save-strip" class="link" href="#">Save PNG</a></figcaption>
+          <figcaption>Strip <a id="save-strip" class="link" href="#">Save</a></figcaption>
         </figure>
         <figure class="card" id="card-3" hidden>
-          <img id="img-3" alt="Final">
-          <figcaption>Main <a id="save" class="link" href="#">Save PNG</a></figcaption>
+          <div id="pictures"></div>
+          <figcaption>Finished pictures</figcaption>
         </figure>
       </div>
 

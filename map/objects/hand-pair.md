@@ -11,14 +11,14 @@ One person's two hands and the frame between them. The code calls it a "maker". 
 
 ## Why this shape
 
-Hands don't say whose they are. Every way of pairing them gets a cost, from distance, size and left or right, and the cheapest wins. When two ways are nearly equal nothing is paired, because waiting is better than a frame that joins two people.
+Hands don't say whose they are. Every way of pairing them gets a cost, from distance, size and left or right, and the cheapest wins. With two heads in view, a pair whose middle lies between the heads costs more (`offHead`). When two ways are nearly equal nothing is paired, because waiting is better than a frame that joins two people.
 
 ## Shape
 
-- `pairUp` (`booth/frontend/pairs.js:53`) returns the pairs for this reading. A pair is settled after `SETTLED_MS` (`booth/frontend/pairs.js:4`) and then stays together.
-- `cost` (`booth/frontend/pairs.js:33`) is how unlikely a pair is. Two sure left hands or two sure right hands are never one person.
-- `match` (`booth/frontend/pairs.js:43`) picks the cheapest way, or none when it is within `PAIR_MARGIN` (`booth/frontend/pairs.js:10`) of the next.
-- `newMaker` (`booth/frontend/app.js:67`) is the record: `q` the corners or null, `look`, `view`, `pinch`, `hold`, and `spent` once its frame is locked.
+- `pairUp` (`booth/frontend/pairs.js:67`) returns the pairs for this reading. A pair is settled after `SETTLED_MS` (`booth/frontend/pairs.js:4`) and then stays together.
+- `cost` (`booth/frontend/pairs.js:46`) is how unlikely a pair is. Two sure left hands or two sure right hands are never one person.
+- `match` (`booth/frontend/pairs.js:56`) picks the cheapest way, or none when it is within `PAIR_MARGIN` (`booth/frontend/pairs.js:10`) of the next.
+- `newMaker` (`booth/frontend/app.js:76`) is the record: `q` the corners or null, `look`, `view`, `pinch`, `hold`, and `spent` once its frame is locked.
 
 ## Connected to
 
