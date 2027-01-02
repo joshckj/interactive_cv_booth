@@ -1,89 +1,100 @@
-# Graph Report - work  (2027-01-02)
+# Graph Report - repo  (2027-01-02)
 
 ## Corpus Check
-- 43 files · ~60,950 words
+- 46 files · ~65,411 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: .woff2 6, (none) 3, .bin 1)
 
 ## Summary
-- 550 nodes · 1238 edges · 17 communities (15 shown, 2 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 90 edges (avg confidence: 0.94)
+- 598 nodes · 1369 edges · 23 communities (21 shown, 2 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 113 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `cf0a9eaa`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - filters.js
 - closeup.js
 - map/AGENTS.md
 - frames.js
-- README.md
+- Changes, and why
 - live-photo.js
 - app.js
 - steady.js
 - guide.js
 - pairs.js
 - makeStrip
-- eyes.js
+- views.js
+- shape
+- loop
 - b
-- Frame
+- refreshUI
+- drawCount
+- forgetHands
 - marks.js
 - people-worker.js
+- tipsToQuad
+- hands-worker.js
 
 ## God Nodes (most connected - your core abstractions)
-1. `drawLive()` - 24 edges
-2. `k` - 22 edges
-3. `loop()` - 19 edges
-4. `trackHands()` - 19 edges
+1. `drawLive()` - 25 edges
+2. `loop()` - 22 edges
+3. `k` - 22 edges
+4. `trackHands()` - 18 edges
 5. `keepHands()` - 17 edges
-6. `filteredLayer()` - 15 edges
-7. `draw()` - 15 edges
-8. `refreshUI()` - 15 edges
+6. `draw()` - 16 edges
+7. `refreshUI()` - 16 edges
+8. `addFrame()` - 16 edges
 9. `shape()` - 15 edges
 10. `b` - 15 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Connected to` --references--> `handsTook()`  [INFERRED]
-  map/objects/hand-reading.md → booth/frontend/filters.js
+- `If you change this` --references--> `refreshUI()`  [INFERRED]
+  map/processes/take-photos.md → booth/frontend/app.js
 - `Interaction and reliability` --references--> `sameHand()`  [INFERRED]
   BACKLOG.md → booth/frontend/closeup.js
 - `Troubleshooting` --references--> `sameHand()`  [INFERRED]
   README.md → booth/frontend/closeup.js
-- `If you change this` --references--> `refreshUI()`  [INFERRED]
-  map/processes/take-photos.md → booth/frontend/app.js
-- `Shape` --references--> `showFinal()`  [INFERRED]
-  map/objects/picture-strip.md → booth/frontend/app.js
+- `Shape` --references--> `newMaker()`  [INFERRED]
+  map/objects/hand-pair.md → booth/frontend/app.js
+- `1 January 2027` --references--> `loadHands()`  [INFERRED]
+  CHANGELOG.md → booth/frontend/app.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (17 total, 2 thin omitted)
+## Communities (23 total, 2 thin omitted)
 
 ### Community 0 - "filters.js"
 Cohesion: 0.06
-Nodes (62): drawFrames(), frameBorder(), newMaker(), polyPath(), renderLayer(), around(), asFaces(), askForPeople() (+54 more)
+Nodes (61): drawFrames(), addFrame(), areaOf(), around(), asFaces(), askForPeople(), bigEnough(), canvas() (+53 more)
 
 ### Community 1 - "closeup.js"
-Cohesion: 0.08
-Nodes (45): alike(), back(), bestSpot(), carryPoints(), comesBack(), drawView(), eachOnce(), evenOut() (+37 more)
+Cohesion: 0.06
+Nodes (51): alike(), back(), bestSpot(), carryPoints(), comesBack(), drawView(), eachOnce(), evenOut() (+43 more)
 
 ### Community 2 - "map/AGENTS.md"
-Cohesion: 0.06
-Nodes (37): Check, Keeping it true, map - how to walk it and keep it true, Status, Words that mean two things, effects - open these before a change, Who points in from outside, schema - the two kinds of card (+29 more)
+Cohesion: 0.05
+Nodes (43): Check, Keeping it true, map - how to walk it and keep it true, Status, Words that mean two things, effects - open these before a change, Who points in from outside, schema - the two kinds of card (+35 more)
 
 ### Community 3 - "frames.js"
-Cohesion: 0.08
-Nodes (42): b1, b2, b3, blur(), blurTo(), clamp(), cv(), even (+34 more)
+Cohesion: 0.10
+Nodes (22): b1, b2, b3, blur(), blurTo(), clamp(), cv(), even (+14 more)
 
-### Community 4 - "README.md"
+### Community 4 - "Changes, and why"
 Cohesion: 0.05
-Nodes (27): After a change, interactive_cv_booth, Route by task, Where things live, Backlog, Interaction and reliability, Recently completed, Handler (+19 more)
+Nodes (29): After a change, interactive_cv_booth, Route by task, Where things live, Backlog, Interaction and reliability, Recently completed, Handler (+21 more)
 
 ### Community 5 - "live-photo.js"
-Cohesion: 0.10
-Nodes (26): loadHands(), setTrack(), acted(), at, canvas(), card, chip, chipSoft (+18 more)
+Cohesion: 0.11
+Nodes (38): acted(), at, canvas(), card, chip, chipSoft, curveData, cut (+30 more)
 
 ### Community 6 - "app.js"
-Cohesion: 0.05
-Nodes (91): alignQuad(), area(), bigQuad(), centroid(), changeFilter(), chosen(), clamp(), clampPt() (+83 more)
+Cohesion: 0.07
+Nodes (29): asFile(), copies, drawGhost(), frameAt(), grabFrame(), inPoly(), job, many (+21 more)
 
 ### Community 7 - "steady.js"
 Cohesion: 0.29
@@ -91,23 +102,39 @@ Nodes (11): gap(), hard(), kept, palmOf(), steadyHands(), TIPS, turned(), Before
 
 ### Community 8 - "guide.js"
 Cohesion: 0.16
-Nodes (13): CARDS, guideBox(), hands(), limbs(), person(), picture(), PICTURES, pinch (+5 more)
+Nodes (14): CARDS, guide(), guideBox(), hands(), limbs(), person(), picture(), PICTURES (+6 more)
 
 ### Community 9 - "pairs.js"
-Cohesion: 0.21
-Nodes (18): cost(), gap(), match(), mid(), pairs, pairUp(), palm(), sameSide() (+10 more)
+Cohesion: 0.19
+Nodes (21): cost(), gap(), heads, match(), mid(), offHead(), pairs, pairUp() (+13 more)
 
 ### Community 10 - "makeStrip"
-Cohesion: 0.08
-Nodes (39): bestShot(), chooseFit(), countdown(), cutOut(), makeStrip(), refilter(), showInsides(), sleep() (+31 more)
+Cohesion: 0.07
+Nodes (45): bestShot(), chooseFit(), countdown(), cutOut(), dropStrip(), finish(), frameBorder(), makeStrip() (+37 more)
 
-### Community 11 - "eyes.js"
+### Community 11 - "views.js"
+Cohesion: 0.09
+Nodes (31): canTrack(), loadHands(), setTrack(), startReading(), brighten(), isDim(), LOOKS, measure() (+23 more)
+
+### Community 12 - "shape"
+Cohesion: 0.24
+Nodes (17): alignQuad(), area(), bigQuad(), cornerAt(), dist(), followTips(), isPalm(), isPinch() (+9 more)
+
+### Community 13 - "loop"
 Cohesion: 0.22
-Nodes (8): brighten(), LOOKS, measure(), out, ox, range, tiny, tx
+Nodes (17): countPictures(), draw(), frameGuide(), handles(), holdTime(), keepPace(), labelMain(), locks() (+9 more)
 
-### Community 17 - "Frame"
-Cohesion: 0.40
-Nodes (5): Connected to, Frame, If you change this, See, Why this shape
+### Community 15 - "refreshUI"
+Cohesion: 0.22
+Nodes (11): changeFilter(), chosen(), lockFrames(), readPinches(), refreshUI(), resetHold(), resetPalm(), showFilter() (+3 more)
+
+### Community 16 - "drawCount"
+Cohesion: 0.31
+Nodes (10): centroid(), clamp(), drawCount(), drawHold(), drawNumber(), drawPalm(), lettering(), guideAway() (+2 more)
+
+### Community 17 - "forgetHands"
+Cohesion: 0.29
+Nodes (7): forgetHands(), newRound(), startOver(), resetHands(), resetPairs(), resetSteady(), resetViews()
 
 ### Community 18 - "marks.js"
 Cohesion: 0.36
@@ -117,23 +144,31 @@ Nodes (9): AXIS, box(), calm, drawMarks(), gap(), label(), rnd(), settle() (+1 m
 Cohesion: 0.54
 Nodes (7): at(), line, look(), makeFitter(), makeSegmenter(), segment(), vision()
 
+### Community 20 - "tipsToQuad"
+Cohesion: 0.40
+Nodes (5): clampPt(), cross(), crossing(), tipsToQuad(), Shape
+
+### Community 21 - "hands-worker.js"
+Cohesion: 0.83
+Nodes (3): blank(), file(), load()
+
 ## Knowledge Gaps
 - **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `board()` connect `README.md` to `filters.js`, `b`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
-- **Are the 4 inferred relationships involving `drawLive()` (e.g. with `edit()` and `The parts`) actually correct?**
-  _`drawLive()` has 4 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `board()` connect `Changes, and why` to `filters.js`, `b`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Are the 5 inferred relationships involving `drawLive()` (e.g. with `edit()` and `2 January 2027`) actually correct?**
+  _`drawLive()` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **Should `filters.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.0574400723654455 - nodes in this community are weakly interconnected._
-- **Why does `b` connect `b` to `README.md`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+  _Cohesion score 0.061072261072261075 - nodes in this community are weakly interconnected._
+- **Why does `b` connect `b` to `Changes, and why`?**
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `loop()` (e.g. with `newMaker()` and `startCamera()`) actually correct?**
   _`loop()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `closeup.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.08 - nodes in this community are weakly interconnected._
-- **Why does `kit()` connect `frames.js` to `filters.js`?**
-  _High betweenness centrality (0.049) - this node is a cross-community bridge._
+  _Cohesion score 0.06240084611316764 - nodes in this community are weakly interconnected._
+- **Why does `kit()` connect `frames.js` to `filters.js`, `live-photo.js`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._

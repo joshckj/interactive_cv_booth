@@ -3,4 +3,4 @@
 
 - [Make a frame](make-a-frame.md) - From two hands in view to a locked, numbered frame (verified b009d36, 2027-01-02)
 - [Read and draw](read-and-draw.md) - The loop: one hand reading and one drawing for every camera picture (verified b009d36, 2027-01-02)
-- [Take photos](take-photos.md) - From locked frames to inside photos, the main picture and the strip (verified b009d36, 2027-01-02)
+- [Take photos](take-photos.md) - From locked frames to inside photos and the main picture, three times, then the strip (verified on a1620fb plus the 2 January strip changes, 2027-01-02)

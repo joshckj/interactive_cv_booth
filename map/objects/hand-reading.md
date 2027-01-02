@@ -1,8 +1,8 @@
 ---
 type: object
-description: Runs the hand model on each camera picture, for 2 or 4 hands
+description: Runs the hand model on each camera picture, in the background, with one view per person
 universe: live
-status: verified b009d36, 2027-01-02
+status: verified in the working copy, 2027-01-03
 ---
 
 # Hand reading
@@ -11,13 +11,14 @@ Finds up to four hands in a camera picture, 21 points each, in mirrored picture 
 
 ## Why this shape
 
-Looking for four hands takes longer than for two, because the model searches the whole picture again for the missing ones. So the booth follows two hands and only now and then looks for four, until a second person is there. From then on every picture uses the four-hand model.
+The model shrinks what it gets to a small square before it looks for hands, so hands further back disappear in a whole camera picture. So there are two readers, each with its own part of the picture and at most two hands: one per person. They run in workers, because a reading takes about as long as a camera picture lasts and used to hold up the page.
 
 ## Shape
 
-- `trackHands` (`booth/frontend/app.js:177`) does one reading. It runs on the page's main thread, the same one that draws the filters.
-- `loadHands` (`booth/frontend/app.js:84`) loads the model twice: `landmarker` for 2 hands, `crowd` for 4. Without a real graphics card both run on the processor.
-- `many` (`booth/frontend/app.js:175`) holds whether four hands are followed. `LOOK_MS` (`booth/frontend/app.js:165`) and `ALONE_MS` (`booth/frontend/app.js:167`) decide when that changes.
+- `trackHands` (`booth/frontend/app.js:191`) takes in a finished reading. `startReading` (`booth/frontend/app.js:177`) sends off the next camera picture. The picture on screen is the one the hands were read from.
+- `loadHands` (`booth/frontend/app.js:93`) starts the readers: `loadReaders` and `readHands` in `hands.js`, which use `hands-worker.js`, or the page itself when workers fail. Without a real graphics card they run on the processor.
+- `planViews` (`booth/frontend/views.js:68`) picks the part of the picture for each reader, around heads from the people finder (`seekHeads` in `filters.js`) or around hands. A reader with no hands sweeps the rest of the picture.
+- `many` (`booth/frontend/app.js:168`) holds whether there are two people. `ALONE_MS` (`booth/frontend/app.js:164`) decides when one is gone.
 - `strangers` (`booth/frontend/app.js:171`) spots a hand that may be someone else's.
 - `brighten` (`booth/frontend/eyes.js:32`) makes the brighter copy the model reads in a dim room.
 
@@ -33,4 +34,4 @@ Looking for four hands takes longer than for two, because the model searches the
 
 ## See
 
-[app.js](../../booth/frontend/app.js), [eyes.js](../../booth/frontend/eyes.js)
+[app.js](../../booth/frontend/app.js), [hands.js](../../booth/frontend/hands.js), [views.js](../../booth/frontend/views.js), [eyes.js](../../booth/frontend/eyes.js)

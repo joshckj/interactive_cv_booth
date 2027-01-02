@@ -15,7 +15,30 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 | Guessing the next hand position to hide lag | Straight-line guesses were further off than not guessing, measured on TokiCam clips. |
 | Finding people on the graphics card | It froze the camera view and the hand tracking, so it runs on the processor. |
 | Tint, shadow or glow outside the frame | The main picture around the frame should stay unchanged. |
-| Always tracking 4 hands | Each reading took about 1.8 times as long in tests, so 4 hands are tracked only when a second person is there. |
+| A big instruction card on the camera picture (31 Dec) | It covered up to 12% of the picture. Now it is one short line, and the explanation is in the side panel. |
+| A countdown low in the frame, to keep off faces (31 Dec) | It looked off-centre. The number is now exactly in the middle and shrinks after it pops in. |
+| A strip with one main picture and its inside photos repeated under it (31 Dec) | We want three independent full pictures. |
+| One hand model for 4 hands over the whole picture (30 Dec) | Each reading took about 1.8 times as long, and hands further back were too small to be found. Now each person has their own view. |
+
+## 3 January 2027
+
+- **Hands are read in the background** (`booth/frontend/hands.js`, `booth/frontend/hands-worker.js`, `startReading` and `trackHands` in `booth/frontend/app.js`). Why: the
+  page stood still during every reading. On the laptop it was measured on, four hands took 31 ms of the 33 ms between two camera pictures, which
+  left nothing for drawing two filtered frames. If the background can't be used, the page reads the hands itself, as before.
+- **Each person has their own zoomed view** (`booth/frontend/views.js`). Why: the hand model shrinks the picture before it looks for hands, so those of people further back
+  were too small to be found, and the search for a second person often never found one. The views follow the heads the people finder sees.
+- **Heads help to tell whose hands are whose** (`offHead` in `booth/frontend/pairs.js`). Why: with four hands found, the inner hands of two people side by side could
+  become one frame. A settled pair also gives way when all four hands are there and another way of pairing them is clearly better.
+
+  Measured in Chrome without a graphics card, on a made-up video with one TokiCam clip placed twice. Share of the time with two frames at once, and screen updates a second:
+
+  | Two people | Two frames, before and after | Screen updates, before and after |
+  | --- | --- | --- |
+  | Both near | 87%, about 75% | 4, 38 |
+  | Both a bit further back | 0%, 93% | 10, 49 |
+  | One near, one far | 0%, 59 to 80% | 8, 46 |
+
+  In a few readings a frame still joined two people. Not tested with real people or a webcam. A dim room with two people is still weak.
 
 ## 2 January 2027
 
@@ -24,6 +47,26 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
   `graphify-out/` is a graph of the code and the map that can be asked questions. No booth code changed. Start at `AGENTS.md`.
   After a change, run `python -I map/_tools/cites.py` and `graphify update .`, or both fall behind the code.
   Left out: graphify's automatic hooks, because they fail on a computer without graphify.
+
+## 2 January 2027
+
+All of this was tested in Chrome with a sample photo as the webcam and frames drawn with the mouse, and hand-made frames on a TokiCam clip, on a
+computer without a graphics card. Not yet with a real webcam.
+
+- **The strip holds three full pictures** (`takePhoto3`, `nextPicture`, `finish` and `makeStrip` in `booth/frontend/app.js`, `booth/frontend/strip.js`).
+  Each has its own frames, inside photos and background photo. A finished picture stays on screen for 5 seconds, then the next one starts by itself.
+  Why: the strip used to repeat one picture's inside photos. With a strip half done and no hands for 90 seconds it starts over, so nobody gets
+  a stranger's pictures. The strip is made faster, because whole photos are no longer filtered a second time for it.
+- **Sharper saved pictures** (`addFrame` in `booth/frontend/filters.js`). Why: a whole photo is shrunk into a frame, and at the camera's own size most of its
+  detail was lost. Files are now made at twice that size, in the background while the picture is being looked at. They are JPGs, or the strip would be far too big.
+- **Brighter inside pictures** (`booth/frontend/filters/frames.js`, `expose` in `booth/frontend/filters/photo.js`). Why: the clear-window change of 31 December also made
+  them about a fifth darker, and a quarter darker in a dim room, which looked dull. Measured on the same photo, a face in Starlight went from 178 back to 205 (162 to 189 in a
+  dim room), while black stayed near 10 instead of the old foggy 50. Old TV, Vintage booth and ASCII art keep their settings.
+- **Locked frames keep their detail** (`drawFrames` in `booth/frontend/app.js`, `drawLive` in `booth/frontend/filters.js`). Why: every frame on screen got an equal share
+  of the pixels, also the ones only waiting for their turn. Now only what is painted this round counts, and locked frames take turns when all at once would be too much.
+  With two locked frames each was painted at 512 x 320 and is now painted at 768 x 512, the same as one frame alone.
+- **Small instructions** (`booth/frontend/guide.js`): one line, 1 to 2% of the camera picture instead of up to 12%.
+- **Countdown in the middle of the frame** (`drawCount` in `booth/frontend/app.js`), for all three countdowns. "Pose!" is left out when it would run off the frame.
 
 ## 31 December 2026
 

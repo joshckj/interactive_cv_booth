@@ -2,7 +2,7 @@
 type: object
 description: Paints the filtered live picture inside a frame, within a time budget
 universe: live
-status: verified b009d36, 2027-01-02
+status: verified on a1620fb plus the 2 January strip changes, 2027-01-02
 ---
 
 # Live window
@@ -11,16 +11,16 @@ The moving picture inside a frame. It shows exactly the piece of the camera pict
 
 ## Why this shape
 
-Painting a filter and reading the hands compete for the same time. So the picture has a budget in pixels: it goes down when painting takes too long and comes back up when there is time to spare. All frames on screen share one budget, so **each extra frame makes every frame's picture smaller**. That is why it can look softer with two people.
+Painting a filter and reading the hands compete for the same time. So the picture has a budget in pixels: it goes down when painting takes too long and comes back up when there is time to spare. All frames painted in one round share the budget by their size. Locked frames take turns when all at once would be too much, so waiting frames take nothing away. Two frames being **made** at once do share it, and can look softer on a slow computer.
 
 ## Shape
 
-- `drawLive` (`booth/frontend/filters.js:191`) paints one frame. `share` is how many frames split the budget.
-- `live` (`booth/frontend/filters.js:154`) holds the budget: `quickMost` while hands are shaping, `most` otherwise.
-- `handsTook` (`booth/frontend/filters.js:245`) and `easeLive` (`booth/frontend/filters.js:247`) lower it when hand reading gets slow.
-- `newView` (`booth/frontend/filters.js:156`) is what one frame needs to be painted. Each frame and each maker has its own.
+- `drawLive` (`booth/frontend/filters.js:194`) paints one frame. `total` is how many pixels all frames painted this round cover (`areaOf`).
+- `live` (`booth/frontend/filters.js:151`) holds the budget: `quickMost` while hands are shaping, `most` otherwise.
+- `handsTook` (`booth/frontend/filters.js:248`) and `easeLive` (`booth/frontend/filters.js:250`) lower it when hand reading gets slow.
+- `newView` (`booth/frontend/filters.js:153`) is what one frame needs to be painted. Each frame and each maker has its own.
 - `edit` (`booth/frontend/filters/live-photo.js:75`) does the photo edit on the graphics card. Without one, `sketch` (`booth/frontend/filters/photo.js:78`) and `finer` (`booth/frontend/filters/photo.js:103`) do it on the processor.
-- `drawFrames` (`booth/frontend/app.js:481`) lets locked frames take turns while another is being made.
+- `drawFrames` (`booth/frontend/app.js:490`) lets locked frames take turns while another is being made, or when they are too much together (`tooMuch`).
 
 ## Connected to
 

@@ -132,8 +132,6 @@ export const eachOnce = (hands) => hands.filter((h, i) => !hands.some((o, j) => 
 
 /* could a hand the model sees be the one that is being followed, rather than somebody else's? */
 const comesBack = (h, was) => size(h) > 0.5 * size(was) && size(h) < 2 * size(was) && gap(middle(h), middle(was)) < 2 * Math.max(size(h), size(was));
-/* two hands are in use and the model sees another one that is neither of them: somebody else has joined in */
-export const someoneElse = (hands) => { const m = mine.filter((m) => !m.hidden); return m.length > 1 && m.some((o) => o.carried) && hands.some((h) => !m.some((o) => comesBack(h, o.pts) || sameHand(h, o.pts))); };
 
 function grey(source, vw) {
   const h = Math.max(1, Math.round((W * source.height) / source.width));
