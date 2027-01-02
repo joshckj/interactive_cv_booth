@@ -1,6 +1,6 @@
 # map - what the booth is made of
 
-The code is the source of truth. These cards point into it; they never replace it. Checked against commit b009d36 (2 January 2027).
+The code is the source of truth. These cards point into it; they never replace it. Citations checked against commit 7758ff1 (3 January 2027); each card says when its text was last verified.
 
 ## The parts
 

@@ -8,6 +8,8 @@ picture with the framed photo in place. Everything runs locally; photos never le
 
 This is a work in progress. Known problems right now:
 
+- **The booth gets laggier towards the third full picture.** The cause has not been looked into yet.
+- **The ASCII art filter is too dark.**
 - **The newest picture and filter changes have not been checked on a real webcam yet**, only on a simulated one. Without a fast
   graphics card the live picture inside a frame is sharper than it was, but on a slow processor it is still soft.
 - **Two-person frames still need a try with two real people.** Earlier webcam use showed lag and frames that joined two people.
@@ -17,7 +19,8 @@ This is a work in progress. Known problems right now:
 
 ## Backlog
 
-Open work is tracked in [BACKLOG.md](BACKLOG.md). Completed changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+Next up: make the booth faster towards the third picture, a better-looking picture-taking screen, sending strips by email, deleting
+one specific frame, and a brighter ASCII art filter. The details and all other open work are in [BACKLOG.md](BACKLOG.md).
 
 What changed in each version and why, and what was tried and dropped, is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -37,7 +40,7 @@ the page must be opened from `localhost` for the camera to work.
 
 ## How it works
 
-A short line on the camera picture always says the next thing to do, with a small drawing and which picture of the strip this is (`1/3`).
+A short line on the camera picture always says the next thing to do, with a small drawing and which picture of the strip this is (such as `1/3`).
 When there are hands but no frame it says what is in the way, such as *Show your other hand too* or *Move your hands apart*. The longer
 explanation and the pose ideas are in the side panel, which full screen hides. The line moves to the top when a frame reaches low, and it is never in a photo.
 
@@ -111,7 +114,11 @@ If hand tracking is unavailable or you just want precision, set the shape with t
 ## Project layout
 
     Makefile                 make up / setup / help
+    BACKLOG.md               open work
     CHANGELOG.md             what changed, why, and what was dropped
+    AGENTS.md                where to start for anyone (or any AI) changing the code
+    map/                     a short card for each part of the booth
+    graphify-out/            graph of the code and the map, for questions
     booth/
       backend/
         serve.py             tiny localhost static server (binds 127.0.0.1, opens the browser)
@@ -120,6 +127,9 @@ If hand tracking is unavailable or you just want precision, set the shape with t
         index.html           page structure
         style.css            white modern UI + background design
         app.js               camera, hand tracking, hold-to-lock, preview, capture flow
+        hands.js             the two hand readers, one for each person
+        hands-worker.js      reads the hands in the background, so the page never waits for it
+        views.js             chooses which part of the picture each hand reader looks at
         closeup.js           keeps the frame going when hands are too close for the hand tracker
         counts.js            the countdowns, one design for each filter and a plain one for the main picture
         cherry-bomb-one.woff2  title font, and the countdown of Cat doodle (Cherry Bomb One from Google Fonts, SIL Open Font License)
@@ -143,15 +153,15 @@ If hand tracking is unavailable or you just want precision, set the shape with t
           people-worker.js   cuts people out of the picture, in the background
           dotgothic16.woff2  caption font (DotGothic16, SIL Open Font License)
           bangers, cinzel, patrick-hand, yellowtail .woff2  lettering on the objects, from Google Fonts
-          anton, limelight, press-start-2p, shrikhand, vt323 .woff2  lettering of the countdowns, from Google Fonts (SIL Open Font License), only the letters they need
                              (SIL Open Font License; Yellowtail: Apache License 2.0)
+          anton, limelight, press-start-2p, shrikhand, vt323 .woff2  lettering of the countdowns, from Google Fonts (SIL Open Font License), only the letters they need
         vendor/              MediaPipe files (downloaded by setup, git-ignored)
 
 ## Tech notes
 
 - Hand tracking: [MediaPipe](https://ai.google.dev/edge/mediapipe) Hand Landmarker (tasks-vision
-  0.10.21), GPU delegate, or the CPU when there is no real graphics card. It tracks 2 hands, and looks about twice a second for a second person; only then
-  does it track 4, because that takes longer.
+  0.10.21), GPU delegate, or the CPU when there is no real graphics card. Two readers run in the background, each
+  looking for one person's two hands in their own part of the picture (`hands.js`, `views.js`). If that can't run, the page reads the hands itself, which is slower.
 - The frame is a 4-corner polygon. Its window, CD case and so on are drawn at even distances from its sides (`board` in `filters/windows.js`), without perspective. The inside photo is clipped to it at the same position and size as
   on screen, then cached as a layer reused for the live preview and the final image.
 - Hold-to-lock settings (hold time, how much movement is allowed) are the constants at the top of
