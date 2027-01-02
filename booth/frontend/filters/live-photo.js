@@ -46,8 +46,11 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /* explicitly not for frequent reading: then only the few pixels that are read leave the graphics card, not the whole picture */
 const canvas = (read) => { const c = document.createElement("canvas"); return { c, x: c.getContext("2d", { willReadFrequently: !!read }) }; };
 const fit = (o, w, h) => { w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h)); if (o.c.width !== w || o.c.height !== h) { o.c.width = w; o.c.height = h; } else o.x.clearRect(0, 0, w, h); return o; };
-/* some computers only pretend to have a graphics card and are slower this way, so the first few pictures are timed */
+/* some computers only pretend to have a graphics card and are slower this way, so the first few pictures are timed. limit: ms for each 450000 pixels */
 export const card = { limit: 8, best: Infinity, tries: 0, slow: false };
+/* no graphics card at all: the browser then lets the processor act as one, which is far slower than letting it do the work itself */
+const acted = (gl) => { const info = gl.getExtension("WEBGL_debug_renderer_info"), made = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); return /swiftshader|llvmpipe|software|basic render/i.test(made) ? made : ""; };
+export function realCard() { const g = document.createElement("canvas").getContext("webgl"), real = !!g && !acted(g); g?.getExtension("WEBGL_lose_context")?.loseContext(); return real; }
 let gl = null, at = {}, failed = false, tex = [];
 const cut = canvas(), wide = canvas(), small = canvas(), smallWho = canvas(), chip = canvas(), chipSoft = canvas(), curveData = new Uint8Array(1024);
 
@@ -55,8 +58,8 @@ function start() {
   const c = document.createElement("canvas"); gl = c.getContext("webgl", { alpha: false, antialias: false, depth: false, premultipliedAlpha: false, powerPreference: "high-performance" });
   if (!gl) throw Error("no graphics card access");
   // drawn by the processor instead of a real card: that would slow the hand tracking down
-  const info = gl.getExtension("WEBGL_debug_renderer_info"), made = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  if (card.limit < 1000 && /swiftshader|llvmpipe|software|basic render/i.test(made)) { card.slow = true; throw Error("no real graphics card: " + made); }
+  const made = acted(gl);
+  if (card.limit < 1000 && made) { card.slow = true; throw Error("no real graphics card: " + made); }
   c.addEventListener("webglcontextlost", () => { failed = true; });
   const prog = gl.createProgram(); for (const [type, code] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s); }
   gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog)); gl.useProgram(prog);
@@ -98,7 +101,7 @@ export function edit(photo, part, person, faces, o, tune) {
     one("dots", o.dots || 0); one("cell", o.ascii || 0); gl.uniform2f(at.span, tune.lo, Math.max(tune.hi, tune.lo + 40));
     gl.uniform4fv(at.split, o.split || [0, 0, 0, 0]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (card.tries < 8 && w * h > 40000) {                                    // reading one pixel back waits until the picture is really done
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); card.best = Math.min(card.best, performance.now() - from);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); card.best = Math.min(card.best, (performance.now() - from) / Math.max(1, (w * h) / 450000));
       if (++card.tries === 8) card.slow = card.best > card.limit;
     }
     return gl.canvas;

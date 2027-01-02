@@ -2,7 +2,7 @@
    The looks themselves are in filters/frames.js; people are found in filters/people-worker.js. */
 import { FRAMES, kit } from "./filters/frames.js";
 import { edit, card } from "./filters/live-photo.js";
-import { trim } from "./filters/windows.js";
+import { trim, trimFonts } from "./filters/windows.js";
 import "./filters/heads.js";                       // headTracker
 
 export const FILTERS = FRAMES;
@@ -14,9 +14,9 @@ export const showing = (looks) => { shown = looks.length ? looks : [0]; };
 const needsFaces = () => shown.some((l) => NEEDS_FACES.has(FILTERS[l].id)), needsNobody = () => shown.every((l) => NO_PEOPLE.has(FILTERS[l].id));
 
 const pad = (n) => String(n).padStart(2, "0");
-const today = () => { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
+export const today = () => { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`; };
 const canvas = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
-document.fonts?.load("16px DotGothic16").catch(() => {});
+trimFonts();   // the lettering on the objects
 
 /* ---------- finding people ---------- */
 const NEEDS_FACES = new Set(["cat-doodle"]);       // eyes, mouth and cheeks, not just the head
@@ -129,8 +129,8 @@ export async function study(photo, look) {
 }
 /* a see-through picture the size of the photo with only the frame on it. It goes over the live
    view in step 3 and over the background photo at the end, so both look the same. */
-export function filteredLayer(photo, corners, look) {
-  const { width: w, height: h } = photo, q = upright(corners), r = around(q, w, h), part = canvas(r.w, r.h), m = onPart(photoPlace(q, w, h), r);
+export function filteredLayer(photo, corners, look, place = photoPlace(corners, photo.width, photo.height)) {
+  const { width: w, height: h } = photo, q = upright(corners), r = around(q, w, h), part = canvas(r.w, r.h), m = onPart(place, r);
   const px = part.getContext("2d"); px.imageSmoothingQuality = "high"; putPicture(px, photo, m, w, h);
   const people = placed(studied.get(photo) || live.people, m, w, h, r.w, r.h), on = q.map((p) => ({ x: p.x - r.x, y: p.y - r.y }));
   const inside = paint(canvas(r.w, r.h), part, look, on, 3.2, people, focusOf(people?.faces, on, r.w, r.h));
@@ -139,12 +139,26 @@ export function filteredLayer(photo, corners, look) {
   return all;
 }
 
+/* the whole photo with its filter and the object around it, at its own size: for the picture strip */
+export function filteredPhoto(photo, look) {
+  const { width: w, height: h } = photo;
+  return filteredLayer(photo, [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], look, LIFE_SIZE);
+}
+
 /* For the live view: the same look, on only the part of the camera picture that the frame covers. That keeps it as sharp as
-   the camera, where shrinking the whole view did not. `most` and `quickMost` cap how many pixels it may paint, and go down
-   on slow computers. The window around the picture is always drawn at full size. Saved photos never come from here. */
-const live = { view: canvas(1, 1), most: 1000000, lite: false, rest: 300, quickMost: 450000, quickTook: 8, quickNow: 0, took: 16, tookNow: 0, gap: 16, called: 0, people: null, heads: null, tracked: 0, asked: 0, busy: false, follow: globalThis.headTracker(), fits: new Map() };
+   the camera, where shrinking the whole view did not. `most` and `quickMost` cap how many pixels it may paint (quickMost while hands
+   shape a frame): they go down when painting takes too long, and come back up when there is time to spare. The window around the picture is always drawn at full size. Saved photos never come from here. */
+const FULL = 2100000, START = 1000000, SLOW_START = 400000;   // pixels: a whole 1920 x 1080 picture, the first guess, and the first guess without a fast graphics card
+/* without one only this many pixels get the whole photo edit, and the rest of the detail is added after it (finer in photo.js) */
+const edited = (pixels) => Math.min(70000, Math.max(30000, pixels * 0.07));
+const live = { view: canvas(1, 1), most: START, lite: false, rest: 300, quickMost: START, upAt: 0, wait: 2000, stepped: false, quickTook: 8, quickNow: 0, used: 0, spare: 14, slow: false, took: 16, tookNow: 0, gap: 16, called: 0, hands: 10, people: null, heads: null, tracked: 0, asked: 0, busy: false, follow: globalThis.headTracker(), fits: new Map() };
 /* what one frame needs to be drawn live: its own picture, light and place. The people and the speed are shared by all frames */
 export const newView = () => ({ cam: canvas(1, 1), out: canvas(1, 1), tune: {}, at: 0, frame: -1, key: "", place: null, q: null, focus: null, ready: false });
+/* which camera picture is showing: a number that changes only when a new one has come in (see countPictures in app.js) */
+export const pictureNo = (video) => video.pictureNo ?? video.currentTime;
+/* Less detail at once, more again after a quiet while. Every time a step up turns out to be too much, the next try waits twice as long, so it doesn't swing */
+function lessDetail(now) { if (live.stepped) live.wait = Math.min(60000, live.wait * 2); live.stepped = false; live.upAt = now + live.wait; }
+const moreDetail = (budget, now) => { if (now < live.upAt || budget >= FULL) return budget; live.upAt = now + 700; live.stepped = true; return Math.min(FULL, budget * 1.25); };
 function trackPeople(now, aspect) {
   if (!live.heads || live.tracked === now) return;
   live.tracked = now;
@@ -167,7 +181,7 @@ function askForPeople(now, source, mirror, vw, vh) {
   if (live.view.width !== w || live.view.height !== h) { live.view.width = w; live.view.height = h; }
   if (mirror) x.setTransform(-1, 0, 0, 1, w, 0); else x.setTransform(1, 0, 0, 1, 0, 0);
   x.drawImage(source, 0, 0, w, h);
-  findPeople(live.view, true).then((r) => { if (r) { live.person?.close(); live.person = r.person; live.heads = r.heads; } }).catch((e) => console.warn("people finder:", e)).finally(() => { live.busy = false; });
+  findPeople(live.view, true).then((r) => { if (r) { live.person?.close(); live.person = r.person; live.heads = r.heads; if (live.people) live.people.person = r.person; } }).catch((e) => console.warn("people finder:", e)).finally(() => { live.busy = false; });
 }
 /* draws the filtered frame on ctx (full view size). Returns false when it couldn't, so the caller can draw a plain frame. */
 /* glued: source is the mirrored picture the hands were read from. Then it repaints every time, at a smaller size,
@@ -178,19 +192,23 @@ export function drawLive(ctx, me, look, source, corners, now, { glued = false, s
   if (!bigEnough(corners)) return false;
   const begun = performance.now();
   const vw = ctx.canvas.width, vh = ctx.canvas.height, q = upright(corners), key = look + q.map((p) => `${p.x | 0},${p.y | 0}`).join();
-  const fresh = source.currentTime !== me.frame || key !== me.key;
+  if (card.slow && !live.slow) { live.slow = true; live.quickMost = Math.min(live.quickMost, SLOW_START); }      // found out after the first few pictures
+  const fresh = pictureNo(source) !== me.frame || key !== me.key;
   if (now !== live.called) {                      // the first frame of this round: add up what the last round took
-    if (live.quickNow) {                          // a repaint may take 14 ms, everything included, or the hands are read too rarely
+    if (live.quickNow) {                          // a repaint may take the time the hands leave over, everything included, or they are read too rarely
       live.quickTook += (live.quickNow - live.quickTook) * 0.15; live.quickNow = 0;
-      if (live.quickTook > 14 && live.quickMost > 55000) { live.quickMost = Math.min(live.quickMost, card.slow ? 120000 : 450000) * 0.8; live.quickTook = 8; }
+      if (live.quickTook > live.spare && live.quickMost > 55000) { live.quickMost = Math.max(50000, Math.min(live.quickMost, live.used) * Math.min(0.85, Math.max(0.5, live.spare / live.quickTook))); live.quickTook = live.spare * 0.85; lessDetail(now); }
+      else if (live.quickTook < live.spare * 0.75) live.quickMost = moreDetail(live.quickMost, now);
     }
     if (live.tookNow) { live.took += (live.tookNow - live.took) * 0.15; live.tookNow = 0; }
     if (!glued && now - live.called < 250) live.gap += (now - live.called - live.gap) * 0.1;
     live.called = now;
   }
   if (!me.at || !me.ready || (!still && (glued || (fresh && now - me.at > live.took * 0.6)))) {
-    const from = performance.now(), r = around(q, vw, vh), shown = (ctx.canvas.clientWidth || vw) * (globalThis.devicePixelRatio || 1) * 1.15 / vw;
-    const s = Math.min(1, Math.max(0.5, shown), Math.sqrt((glued ? Math.min(live.quickMost, card.slow ? 120000 : 450000) : live.most) / share / (r.w * r.h)));
+    const from = performance.now(), r = around(q, vw, vh), shown = (ctx.canvas.clientWidth || vw) * (globalThis.devicePixelRatio || 1) * 2 / vw;
+    // twice the size it has on screen, because the view is scaled once more by the page. Close to the camera's size it is that size: then nothing is scaled at all
+    const s = Math.min(shown > 0.85 ? 1 : Math.max(0.5, shown), Math.sqrt((glued ? live.quickMost : live.most) / share / (r.w * r.h)));
+    if (glued) live.used = r.w * r.h * s * s * share;
     // sizes go in steps of 64 so a moving frame doesn't need new canvases all the time
     const w = Math.ceil(r.w * s / 64) * 64, h = Math.ceil(r.h * s / 64) * 64;
     if (me.cam.width !== w || me.cam.height !== h) for (const c of [me.cam, me.out]) { c.width = w; c.height = h; }
@@ -201,17 +219,18 @@ export function drawLive(ctx, me, look, source, corners, now, { glued = false, s
     trackPeople(now, vw / vh);
     const people = placed(live.people, m, vw, vh, w, h), aim = focusOf(people?.faces, on, w, h), f = me.focus;
     me.focus = f ? { x: f.x + (aim.x - f.x) * 0.25, y: f.y + (aim.y - f.y) * 0.25 } : aim;
-    try { paint(me.out, me.cam, look, on, now / 1000, people, me.focus, { quick: edit, lite: glued || live.lite, cells: 720, tune: me.tune }); me.ready = true; }
+    try { paint(me.out, me.cam, look, on, now / 1000, people, me.focus, { quick: edit, lite: glued || live.lite, cells: edited(w * h), tune: me.tune }); me.ready = true; }
     catch (e) { console.warn("filter:", e); me.ready = false; }
     me.place = { x: r.x, y: r.y, w: w / s, h: h / s }; me.q = q; me.look = look;
     askForPeople(now, source, !glued, vw, vh);
-    me.frame = source.currentTime; me.key = key; me.at = performance.now();
+    me.frame = pictureNo(source); me.key = key; me.at = performance.now();
     if (!glued) live.tookNow += me.at - from;
-    // slow painting, or a view that has stopped moving smoothly because the graphics card is behind
-    if (!glued && (live.took > 25 || live.gap > 28)) {
+    // slow painting, or a view that has stopped moving smoothly because the graphics card is behind. Not when reading the hands is what takes so long
+    const smooth = Math.max(20, live.hands * 1.9);
+    if (!glued && (live.took > 25 || live.gap > smooth + 8)) {
       if (!live.lite) live.lite = true; else if (live.most > 120000) live.most = Math.min(live.most, r.w * r.h * share) * 0.8;
-      live.took = live.gap = 16;
-    }
+      live.took = live.gap = 16; lessDetail(now);
+    } else if (!glued && live.took < 16 && live.gap < smooth) live.most = moreDetail(live.most, now);
   }
   if (me.ready) {
     const { x, y, w, h } = me.place;
@@ -221,8 +240,11 @@ export function drawLive(ctx, me, look, source, corners, now, { glued = false, s
   return me.ready;
 }
 
+/* ms: how long reading the hands took. A camera gives a new picture about every 33 ms; the filter gets what is left, within reason.
+   Where the hands alone take longer than that there is nothing left, and the filter gets about a third of their time on top */
+export function handsTook(ms) { live.hands += (ms - live.hands) * 0.05; live.spare += (Math.min(20, Math.max(8, 28 - ms, Math.min(14, ms * 0.3))) - live.spare) * 0.05; }
 /* The hands are being read more slowly than before the frame was there: make its picture lighter still. */
-export function easeLive() { live.quickMost = Math.max(45000, Math.min(live.quickMost, 450000) * 0.75); live.rest = Math.min(900, live.rest * 1.5); }
+export function easeLive() { live.quickMost = Math.max(45000, Math.min(live.quickMost, live.used || FULL) * 0.75); live.rest = Math.min(900, live.rest * 1.5); lessDetail(performance.now()); }
 /* Get everything ready before the first frame appears, or the video would stop for a moment right then. */
 export function warmUp() {
   const c = canvas(64, 64); c.getContext("2d").fillRect(0, 0, 64, 64);

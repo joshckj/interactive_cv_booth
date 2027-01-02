@@ -17,6 +17,91 @@ Read "Tried and dropped" before starting something new, so the same thing isn't 
 | Tint, shadow or glow outside the frame | The main picture around the frame should stay unchanged. |
 | Always tracking 4 hands | Each reading took about 1.8 times as long in tests, so 4 hands are tracked only when a second person is there. |
 
+## 31 December 2026
+
+- **Picture strip** (`booth/frontend/strip.js`). After the main picture the booth makes one tall print: the main picture on top,
+  every inside photo under it with its own filter and object, and the date and filter names at the bottom. *Picture strip* and
+  *Main picture* choose what is on screen, and each has its own **Save PNG**. Why: the finished picture was a plain composite,
+  without the portrait, poster-like result of a real photo booth. Photos keep their camera size in the strip. The strip always
+  shows the whole inside photo; *Exact crop* only changes the frames in the main picture.
+  Tested in Chrome with a simulated webcam (16:9 and 4:3) and frames drawn with the mouse, not with a real webcam.
+
+- **Clearer photos in a dim room** (`booth/frontend/burst.js`). The booth already took six frames for every photo and threw five away.
+  Now it lines those five up with the sharpest one and averages them in where they show the same thing, which removes grain without
+  blurring. The main picture is also brightened part of the way when the room is dim. Why: the main picture came out dark and grainy next
+  to the brightened inside photos, and their filters turned the grain into speckles. With good light nothing is merged or brightened.
+  Measured on a simulated dim webcam with a known clean original: 34 dB before, 40 dB after, also with fast movement and without ghosts.
+  A photo in a dim room takes about a second longer. Not tested with a real webcam.
+- **Fixed:** a photo could briefly show its frame without the filter, because the cut-out of the person had already been thrown away.
+
+- **Sharper live picture inside the frame** (`booth/frontend/filters.js`, `booth/frontend/app.js`). Why it was soft: a frame was painted at about half
+  the camera's size, and the limit only ever went down, so one slow moment kept the picture soft for the rest of the session. The page also read the
+  hands and painted the filter again on every refresh of the screen, although the camera had no new picture. Now each camera picture is handled once,
+  and the time that saves goes into resolution. The limit follows the time the hand tracking leaves over, and comes back up after a slow moment.
+  Measured in Chrome with a simulated 30-a-second webcam and a frame covering 63% of the width, in full screen size: painted at 1.0 instead of 0.5 times
+  the camera's size, with 30 hand readings a second (29 with the processor slowed down 6 times, but the picture then often drops to its smallest size). The processor fallback is not sharper, only smoother.
+- **The top right now counts real camera pictures**, so about 30 a second is the most a normal webcam gives. It used to count repeats too.
+
+- **Clear filter window** (`booth/frontend/filters/frames.js`, `booth/frontend/filters/photo.js`). With the resolution fixed, what still looked like fog was
+  tone. Faces were set so bright that pale walls and clothes went white, several looks turned black into grey, and in a dim room the exposure lifted
+  the dark wall along with the face. Faces now sit a little darker, blacks stay black, the cute looks have less bloom, and the room is no longer softened
+  in Black and white, Dizzy and Cat doodle. Measured on the same picture before and after: Starlight's black went from 12 to 4 in good light and from
+  60 to 22 in a dim room, with about half as much washed-out white. Old TV and Vintage booth keep their settings, because they are meant to look
+  faded; only their blacks are deeper in a dim room. The simulated webcam was used, not a real one.
+
+- **Redrawn frame designs** (`booth/frontend/filters/windows.js`). Why: most of the 12 were the same card in another colour, a flat border with a name on
+  the left and the date on the right, all in one pixel font. Each now has its own layout and material: a stamp with a postmark, a fortune card with an arched
+  window, film marked in red wax pencil, a wooden television, a CD with a paper band, a drawn notebook page, a terminal with a status line, an album page with
+  a deckled print, a game with a tiled border and message box, a comic cover. The object throws a soft shade on the picture, only inside the frame.
+  Four fonts were added for this (Bangers, Cinzel, Patrick Hand, Yellowtail, about 80 KB together). Names and dates no longer run into each other on a tall
+  frame, and tiny frames leave out some of the small print. Checked on six shapes, from wide to wedge. Drawing one takes about 0.3 to 0.6 ms (0.2 to 0.5 before).
+  Tried and dropped: a postmark with the date in it, because it was unreadable on a dark photo.
+
+- **Countdown that leaves the face free** (`lettering` and `drawCount` in `booth/frontend/app.js`). Why: the number stood in the middle, over the face of
+  whoever was posing, its pink edge vanished on pink, and the main photo had a different, plainer countdown. It now stands low in the frame. Each number pops
+  in big, then shrinks onto its foot. The letters have a dark edge around the pink one, and "Pose!" is left out in a frame too small to read it. The main photo
+  uses the same lettering, with "Smile!". Cherry Bomb One stays, because it is also the booth's title font.
+  Tested with a simulated webcam: when a face is low in the frame, the number can still touch the chin.
+
+## 1 January 2027
+
+- **Fixed: a frame could jump to the other person** (`booth/frontend/app.js`, `booth/frontend/pairs.js`). Why: with one person known, the hand model follows
+  two hands. When one of them dropped out for a moment, it took the other person's hand instead, and that was accepted from anywhere in the picture. After
+  1.5 seconds the mixed pair counted as settled, and it could even lock. Now a hand that turns up somewhere else only counts after a search for four hands.
+  Left and right are known from the first reading instead of after about five, a right hand to the left of a left hand counts against a pair when there are
+  more than two hands, and a close call no longer takes away a frame that is already there.
+  Tested with the booth's own code, scripted hands and a simulated clock: 20 situations, 20 runs each, with jitter, dropouts and left and right mixed up.
+  Readings with a frame between two people went from about 2,170 to 230, and wrong locks from 2 to none.
+- **Checked: lag and frame growth.** With the real hand model on a made-up clip of two people, it stays at 30 readings a second with four hands,
+  about 20 with the processor slowed down 4 times and 13 with 6 times. The side of a frame grew from 229 to 397 pixels as the hands came closer. Neither was tested with real people at a webcam.
+
+- **Guide card with drawings** (`booth/frontend/guide.js`, `palmGuide` and `frameGuide` in `booth/frontend/app.js`). Why: the only guidance on
+  the camera picture was one line of small text, and the longer explanation beside it is hidden in full screen. Now a card shows a drawing, a few
+  big words and one short line for the next thing to do, in a size that follows the camera picture. When there are hands but no frame it says what is in
+  the way: a second hand is missing, fingers aren't spread, hands are too close together, or too close to the camera. While the booth waits for a palm
+  it shows a pose idea, a new one every 4 seconds. The texts in the side panel are shorter and have the same drawings.
+  A card must be wanted for about a third of a second before it changes, so it doesn't flicker, and it moves to the top when a frame reaches low, because
+  the countdown is there. The countdown that locks a frame now says "Hold!" instead of "Pose!", as no photo is taken then.
+  Tested in Chrome with simulated hands, and with frames drawn with the mouse: normal page, full screen and narrow windows. Not tried with real
+  visitors. The cards for moving back, standing further apart, lowering your hands first and a failed strip did not come up in these tests.
+
+- **Sharper live picture without a fast graphics card** (`sketch` and `finer` in `booth/frontend/filters/photo.js`). Why: the processor did the whole
+  photo edit for every pixel, so it could only paint a small picture. Now a small copy gets a lighter version of the same edit, and the camera's own
+  fine detail is put back at full size with one look in a table for each pixel. In a dim room more of that detail is treated as noise. Saved photos still
+  use the full edit and are the same to the last pixel. Measured with a frame of 1210 x 1015 pixels being shaped, before and after:
+
+  | Computer (simulated) | Painted at | Hand readings a second |
+  | --- | --- | --- |
+  | Fast processor, graphics card not used for the filter | 448 x 384, now 1216 x 1024 | 30, still 30 |
+  | The same, processor slowed down 4 times | 256 x 256, now 256 x 256 to 384 x 320 | 20, now 29 |
+  | No graphics card | 256 x 256, now 448 x 384 to 576 x 512 | 3, now 15 |
+
+- **Hands are read much faster without a graphics card** (`loadHands` in `booth/frontend/app.js`). The browser then lets the processor act as a graphics card,
+  which is very slow. The booth notices that and runs the hand model on the processor directly.
+- **The size of the live picture settles faster** (`booth/frontend/filters.js`). A few slow pictures at the start could keep it at its smallest for a minute.
+  Now it goes to the size that fits, and only waits longer after a step up that was too much.
+  All of this was tested in Chrome with a simulated webcam on one fast computer, not on a real older one.
+
 ## 30 December 2026
 
 - **Follow-up: restore Starlight's diamonds and raise live preview detail** (`booth/frontend/filters/frames.js`, `booth/frontend/filters.js`). The first clarity pass did not solve the perceived low resolution, and the user preferred the original diamonds. The diamond ring is restored. The live GPU budget is raised from 150k to 450k pixels, with the existing frame-time feedback still lowering it on slower devices; the CPU fallback sample width is raised from 360/520 to 720. This affects the live preview path; saved frames already render from the captured camera canvas at its source dimensions. Reopened the clear-window and live-preview quality backlog items pending a webcam check.

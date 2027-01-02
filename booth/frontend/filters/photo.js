@@ -30,8 +30,17 @@ const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
 
 /* How bright the picture should get, read from a copy of it: black and white point, curve, and how noisy it is.
    A dark room makes a webcam turn up its gain, so the darker and noisier the picture, the more cleaning it gets.
-   d: soft copy (RGBA), raw: the picture as it is, or null to keep the noise already in tune */
+   d: soft copy (RGBA), or null to go on with what was measured last. raw: the picture as it is, or null to keep the noise already in tune */
 export function expose(d, raw, mask, faces, w, h, o, tune) {
+  const want = d ? tune.want = measure(d, raw, mask, faces, w, h, o) : tune.want;
+  for (const key in want) tune[key] = tune[key] === undefined ? want[key] : lerp(tune[key], want[key], 0.15);
+  tune.noise ??= 0.8;
+  // In a dim room the curve has to lift the face a lot, and the black behind it would turn into a grey veil. So what is darker than the face stays darker
+  const veil = clamp((0.75 - tune.gam) * 1.7, 0, 0.55), hold = (x) => { const z = clamp(x / (tune.mid * 0.9), 0, 1); return 1 - veil * (1 - z * z * (3 - 2 * z)); };
+  const con = o.con ?? 0.2, curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = clamp((i - tune.lo) / (tune.hi - tune.lo), 0, 1), v = Math.pow(x, tune.gam) * hold(x); curve[i] = 255 * lerp(v, v * v * (3 - 2 * v), con); }
+  return curve;
+}
+function measure(d, raw, mask, faces, w, h, o) {
   const all = new Uint32Array(256), skin = new Uint32Array(256), rough = new Uint32Array(256), at = (H, share) => { let t = 0; for (const v of H) t += v; let s = 0, i = 0; while (i < 255 && (s += H[i]) < t * share) i++; return i; };
   let found = 0; const st = w > 400 ? 2 : 1;
   for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
@@ -39,15 +48,102 @@ export function expose(d, raw, mask, faces, w, h, o, tune) {
     if (mask[p] > 128 && faces.some((f) => Math.hypot(x - f.x, y - f.y) < f.r * 0.6)) { skin[v]++; found++; }
   }
   const lo = Math.min(at(all, 0.005), 40) * 0.75, hi = Math.max(at(all, 0.995), 105), mid = clamp(((found > 60 ? at(skin, 0.55) : at(all, 0.55)) - lo) / (hi - lo), 0.05, 0.95);
-  const want = { lo, hi, gam: clamp(Math.log(found > 60 ? o.bright ?? 0.62 : 0.55) / Math.log(mid), 0.42, 1.12) };
+  const want = { lo, hi, mid, gam: clamp(Math.log(found > 60 ? o.bright ?? 0.62 : 0.55) / Math.log(mid), 0.42, 1.12) };
   if (raw) want.noise = clamp(at(rough, 0.5) / 8, 0.4, 5);                 // the middle difference: real edges are too few to move it
-  for (const key in want) tune[key] = tune[key] === undefined ? want[key] : lerp(tune[key], want[key], 0.15);
-  tune.noise ??= 0.8;
-  const con = o.con ?? 0.2, curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const v = Math.pow(clamp((i - tune.lo) / (tune.hi - tune.lo), 0, 1), tune.gam); curve[i] = 255 * lerp(v, v * v * (3 - 2 * v), con); }
-  return curve;
+  return want;
 }
 /* fine detail below `drop` levels is noise; it is fully kept from 4 * drop. clean: how much to melt what is left */
 export const cleaning = (noise) => ({ drop: clamp(noise * 2.7, 1.2, 12), melt: clamp((noise - 1) / 1.2, 0, 1) });
+
+/* ---------- the live view without a fast graphics card ----------
+   enhance is too slow there. sketch makes the same edit on a small copy, with every step that only depends on brightness looked up in a
+   table. Then finer puts the camera's own fine detail back at full size. */
+const tint = new Float32Array(1024), mini = make(1, 1);
+/* light and colour the edit gives each level from 0 to 255: r g b to add, for a picture whose own colour is kept `own` of the way */
+function tones(o) {
+  const t = o.tones && [rgb(o.tones[0]), rgb(o.tones[1])], stops = o.map?.map(rgb), mix = stops ? o.mapMix ?? 1 : 0, mid = o.mids && rgb(o.mids[0]), z = 1 - (o.fade || 0) / 255, y = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  for (let i = 0; i < 256; i++) {
+    const v = i / 255, lift = o.steps ? ((x, s) => lerp(i, (s + clamp((x - s - 0.38) / 0.24, 0, 1)) / o.steps * 255, 0.8))(v * o.steps, Math.floor(v * o.steps)) : i, u = lift / 255, at = u * ((stops?.length || 2) - 1.001), n = at | 0;
+    for (let c = 0; c < 3; c++) {
+      let x = lift; if (t) x += (t[0][c] - y(t[0])) * o.tones[2] * (1 - u) * (1 - u) + (t[1][c] - y(t[1])) * o.tones[2] * u * u;
+      if (mix) x = lerp(x, lerp(stops[n][c], stops[n + 1][c], at - n), mix);
+      if (mid) x += (mid[c] - y(mid)) * o.mids[1] * 4 * u * (1 - u);
+      tint[i * 4 + c] = (o.fade || 0) + x * z;
+    }
+    tint[i * 4 + 3] = lift;
+  }
+  return (1 - mix) * z;
+}
+/* same as enhance, without the sharpening and the soft room. canvas: where img came from */
+export function sketch(img, canvas, mask, faces, o, tune) {
+  const { width: w, height: h, data: a } = img, room = { dim: 0.94, sat: 1, ...o.room };
+  tune.turn = (tune.turn || 0) + 1;
+  const curve = tune.curve = expose(tune.want && tune.turn % 5 ? null : a, null, mask, faces, w, h, o, tune), own = tones(o);
+  const mw = 40, mh = Math.max(4, Math.round(40 * h / w)); if (mini.c.width !== mw || mini.c.height !== mh) { mini.c.width = mw; mini.c.height = mh; }
+  mini.x.globalCompositeOperation = "copy"; mini.x.imageSmoothingQuality = "high"; mini.x.drawImage(canvas, 0, 0, mw, mh); const wd = mini.x.getImageData(0, 0, mw, mh).data, line = new Float32Array(mw + 1);
+  const sat = o.sat ?? 1, clear = o.clear ?? 0.22, step = mw / w;
+  for (let j = 0, i = 0, p = 0; j < h; j++) {
+    const v = clamp((j + 0.5) * mh / h - 0.5, 0, mh - 1), r = v | 0, f = v - r, r0 = r * mw, r1 = Math.min(mh - 1, r + 1) * mw;
+    for (let q = 0; q < mw; q++) line[q] = lum(wd, (r0 + q) * 4) * (1 - f) + lum(wd, (r1 + q) * 4) * f; line[mw] = line[mw - 1];
+    for (let q = 0, u = step / 2 - 0.5; q < w; q++, i += 4, p++, u += step) {
+      const z = u < 0 ? 0 : u, n = z | 0, m = mask[p] / 255, y = a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; let d = (y - line[n] - (line[n + 1] - line[n]) * (z - n)) * clear; d = d > 14 ? 14 : d < -14 ? -14 : d;
+      let L = y + d * (0.4 + 0.6 * m); L = L < 0 ? 0 : L > 254 ? 254 : L; const g = L | 0, T = (curve[g] + (curve[g + 1] - curve[g]) * (L - g)) * (room.dim + (1 - room.dim) * m), t = T > 255 ? 1020 : (T | 0) * 4; let k = tint[t + 3] / (L + 8);
+      k = (k < 0.5 ? 0.5 : k > 2.2 ? 2.2 : k) * sat * (room.sat + (1 - room.sat) * m) * own;
+      a[i] = tint[t] + (a[i] - y) * k; a[i + 1] = tint[t + 1] + (a[i + 1] - y) * k; a[i + 2] = tint[t + 2] + (a[i + 2] - y) * k;
+    }
+  }
+  if (o.shift) pull(a, mask, w, h, o.shift);
+  return img;
+}
+/* The detail: what is left of the real picture when the small copy is taken away from it. A table says how much lighter or darker to make a pixel,
+   because the edit gives a dark spot another contrast than a bright one.
+     photo, part {x, y, w, h}: the real picture and which piece of it. small: canvas with the edited copy, w x h
+     was: how bright the copy was before the edit, 0 to 255 for each pixel. Returns a canvas the size of part */
+const big = make(1, 1), table = new Uint32Array(33 * 512); let tableFor = "", dust = null;
+export function finer(photo, part, small, was, w, h, o, tune) {
+  const W = Math.round(part.w), H = Math.round(part.h), { c, x } = big;
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  // in a dim room it is drawn half a pixel over, which makes every pixel the average of four and halves the noise
+  const calm = tune.speck > (tune.calm ? 1.8 : 2.4) ? 0.5 : 0; tune.calm = !!calm;
+  x.globalCompositeOperation = "copy"; x.drawImage(photo, part.x, part.y, part.w, part.h, calm, calm, W, H);
+  const img = x.getImageData(0, 0, W, H), a = new Uint32Array(img.data.buffer), line = new Int32Array(w + 1);
+  // how noisy the real picture is: most neighbours show the same thing, so their usual difference is noise
+  const apart = new Uint32Array(256), y8 = (s) => (s & 255) * 77 + (s >> 8 & 255) * 151 + (s >> 16 & 255) * 28; let n = 0, mid = 0;
+  for (let p = 0; p < a.length - 1; p += 211) { apart[Math.abs(y8(a[p]) - y8(a[p + 1])) >> 5 & 255]++; n++; }
+  for (let t = 0; mid < 255 && (t += apart[mid]) < n / 2; mid++); if (calm) mid *= 1.8; tune.speck = tune.speck === undefined ? mid / 8 : lerp(tune.speck, mid / 8, 0.15);
+  // see-through white lifts a pixel by the right amount, see-through black lowers it
+  const key = [tune.lo, tune.hi, tune.mid * 50, tune.gam * 50, tune.speck * 2, (o.con ?? 0.2) * 100, (o.sharp ?? 1) * 10].map(Math.round).join() + (o.map || "") + (o.steps || "");
+  if (key !== tableFor) {
+    tableFor = key; const stops = o.map?.map(rgb), mix = o.mapMix ?? 1, l = (q) => q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11, drop = clamp(tune.speck * (tune.calm ? 4 : 1.6), 1, 22), power = (o.steps ? 0.5 : 1) * (0.9 + 0.25 * (o.sharp ?? 1));
+    const light = (v) => { const T = tune.curve[clamp(v, 0, 255) | 0]; if (!stops) return T; const z = T / 255 * (stops.length - 1.001), s = z | 0; return lerp(T, lerp(l(stops[s]), l(stops[s + 1]), z - s), mix); };
+    for (let i = 0; i <= 32; i++) {
+      const v = i * 8, T = light(v), slope = clamp((light(v + 12) - light(v - 12)) / (Math.min(255, v + 12) - Math.max(0, v - 12)), 0.35, 2.2) * power, up = 255 / Math.max(24, 255 - T), down = 255 / Math.max(24, T);
+      for (let e = 0; e < 256; e++) { const g = Math.min(60, e * slope * clamp((e - drop * 0.6) / (drop * 1.6), 0, 1)); table[i * 512 + 256 - e] = Math.min(255, g * down) << 24 >>> 0; table[i * 512 + 256 + e] = (Math.min(255, g * up) << 24 | 0xffffff) >>> 0; }
+    }
+  }
+  const step = Math.round(w / W * 65536);
+  for (let j = 0, p = 0; j < H; j++) {
+    const v = clamp((j + 0.5) * h / H - 0.5, 0, h - 1), r = v | 0, f = Math.round((v - r) * 256), r0 = r * w, r1 = Math.min(h - 1, r + 1) * w;
+    for (let i = 0; i < w; i++) line[i] = was[r0 + i] * (256 - f) + was[r1 + i] * f; line[w] = line[w - 1];
+    for (let i = 0, u = (step >> 1) - 32768; i < W; i++, u += step, p++) {
+      const z = u < 0 ? 0 : u, q = z >> 16, y0 = line[q], y = y0 + ((line[q + 1] - y0 >> 4) * (z & 65535) >> 12) >> 8, s = a[p];
+      a[p] = table[(y + 4 >> 3) * 512 + (((s & 255) * 77 + (s >> 8 & 255) * 151 + (s >> 16 & 255) * 28) >> 8) - y + 256];
+    }
+  }
+  x.putImageData(img, 0, 0); x.globalCompositeOperation = "destination-over"; x.imageSmoothingQuality = "low"; x.drawImage(small, 0, 0, W, H); x.globalCompositeOperation = "source-over";
+  if (o.grain && !calm) { x.globalAlpha = Math.min(1, o.grain / 20); x.fillStyle = dust ||= specks(x); x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
+  return c;
+}
+/* film grain as a tile of light and dark see-through specks */
+function specks(x) {
+  const t = make(256, 256), d = t.x.createImageData(256, 256), a = new Uint32Array(d.data.buffer); for (let i = 0; i < a.length; i++) { const v = Math.random() - 0.5; a[i] = (Math.abs(v) * 40 << 24 | (v > 0 ? 0xffffff : 0)) >>> 0; }
+  t.x.putImageData(d, 0, 0); return x.createPattern(t.c, "repeat");
+}
+/* red and blue pulled sideways, each its own way */
+function pull(a, mask, w, h, shift) {
+  const s = a.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x, [r, b] = shift(x / w, y / h), z = 1 - 0.45 * mask[p] / 255, xr = clamp(Math.round(x + r * w * z), 0, w - 1), xb = clamp(Math.round(x + b * w * z), 0, w - 1); a[p * 4] = s[(y * w + xr) * 4]; a[p * 4 + 2] = s[(y * w + xb) * 4 + 2]; }
+}
 
 export function enhance(img, mask, faces, o, tune = {}) {
   const { width: w, height: h, data: a } = img, n = w * h, room = { dim: 0.94, sat: 1, blur: 0.2, ...o.room };
@@ -86,9 +182,6 @@ export function enhance(img, mask, faces, o, tune = {}) {
     if (o.grain && melt < 1) { const g = speck(p % w, p / w | 0) * o.grain * (1 - melt); R += g; G += g; B += g; }
     a[i] = R; a[i + 1] = G; a[i + 2] = B; a[i + 3] = 255;
   }
-  if (o.shift) {
-    const s = a.slice();
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x, [r, b] = o.shift(x / w, y / h), z = 1 - 0.45 * mask[p] / 255, xr = clamp(Math.round(x + r * w * z), 0, w - 1), xb = clamp(Math.round(x + b * w * z), 0, w - 1); a[p * 4] = s[(y * w + xr) * 4]; a[p * 4 + 2] = s[(y * w + xb) * 4 + 2]; }
-  }
+  if (o.shift) pull(a, mask, w, h, o.shift);
   return img;
 }
