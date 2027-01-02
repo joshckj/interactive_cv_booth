@@ -6,7 +6,7 @@ The code is the source of truth. These cards point into it; they never replace i
 
 | Say | In the code | Card |
 |---|---|---|
-| reading the hands | `trackHands`, `readHands`, `planViews` | [hand-reading](objects/hand-reading.md) |
+| reading the hands | `trackHands`, `landmarker`, `crowd` | [hand-reading](objects/hand-reading.md) |
 | fingertips that hold still, big frames up close | `keepHands`, `steadyHands` | [fingertips](objects/fingertips.md) |
 | one person's two hands | a "maker" | [hand-pair](objects/hand-pair.md) |
 | a frame | `state.frames`, a "box" or "quad" | [frame](objects/frame.md) |

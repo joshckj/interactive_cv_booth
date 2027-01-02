@@ -1,35 +1,34 @@
 ---
 type: object
-description: "The tall picture: three full pictures under each other"
+description: "The tall picture: one main picture on top, each inside photo under it"
 universe: live
-status: verified on a1620fb plus the 2 January strip changes, 2027-01-02
+status: verified b009d36, 2027-01-02
 ---
 
 # Picture strip
 
-The tall picture visitors take home, as a file: three full pictures under each other, each with its own frames and its own background photo. It is made once the third one is taken.
+The tall picture visitors take home, as a file: the main picture on top and every inside photo under it. It is made once the main picture is on screen.
 
 ## Why this shape
 
-Each picture is a round of its own, so the three are independent. They are made at twice the camera's size, because whole photos are shrunk into the frames.
+Photos keep the size they were taken at, so the strip is as sharp as the camera. Up to three inside photos are stacked; more go two next to each other, or the strip gets too long.
 
 ## Shape
 
-- `pictureStrip` (`booth/frontend/strip.js:12`) draws it from a list of `pictures`.
-- `PICTURES` (`booth/frontend/app.js:50`) is how many pictures a strip has. `state.pictures` holds the finished ones.
-- `finish` (`booth/frontend/app.js:729`) makes the detailed version of one picture, in the background.
-- `makeStrip` (`booth/frontend/app.js:758`) waits for all three, then saves the strip as a JPG.
-- `showFinal` (`booth/frontend/app.js:776`) switches the screen between the strip and the single pictures.
+- `pictureStrip` (`booth/frontend/strip.js:22`) draws it from one `main` and a list of `photos`.
+- `rows` (`booth/frontend/strip.js:13`) divides the photos over the rows.
+- `makeStrip` (`booth/frontend/app.js:704`) filters each photo as a whole with `filteredPhoto` (`booth/frontend/filters.js:143`), then saves the strip as a PNG.
+- `showFinal` (`booth/frontend/app.js:725`) switches the screen between the strip and the main picture.
 
 ## Connected to
 
 - **fed by:** [photo](photo.md)
-- **joins:** [filter](filter.md), for the names
+- **joins:** [filter](filter.md), for the names and the whole-photo version
 
 ## If you change this
 
-- **Hits:** the saved file and the last screen. Another number of pictures also needs the buttons under `finals` in index.html
-- **Does not hit:** the single pictures, which are saved separately
+- **Hits:** the saved file and the last screen. A strip with more than one main picture also needs [photo](photo.md) and [take-photos](../processes/take-photos.md) to change, because only one is taken
+- **Does not hit:** the combined main picture, which is saved separately
 
 ## See
 

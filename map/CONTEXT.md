@@ -6,7 +6,7 @@ Start at [AGENTS.md](AGENTS.md), open one card, then its source. Don't read the 
 
 - **Frame**: the shape a visitor makes. A picture from the camera is called a "picture" here, though code comments sometimes say "video frame".
 - **`FRAMES`** in `filters/frames.js` is the list of filters, not of visitors' frames.
-- **A reader** is one copy of the hand model in its own worker. There are two, one for each person, and **a view** is the part of the picture it looks at.
+- **`landmarker` and `crowd`** are the same hand model, set to 2 and to 4 hands.
 - **Window**: the filter's object (CD case, stamp) in `filters/windows.js`. The [live-window](objects/live-window.md) card is about the live picture.
 
 ## Status

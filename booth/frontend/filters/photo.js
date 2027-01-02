@@ -36,7 +36,7 @@ export function expose(d, raw, mask, faces, w, h, o, tune) {
   for (const key in want) tune[key] = tune[key] === undefined ? want[key] : lerp(tune[key], want[key], 0.15);
   tune.noise ??= 0.8;
   // In a dim room the curve has to lift the face a lot, and the black behind it would turn into a grey veil. So what is darker than the face stays darker
-  const veil = clamp((0.75 - tune.gam) * 1.1, 0, 0.36), hold = (x) => { const z = clamp(x / (tune.mid * 0.9), 0, 1); return 1 - veil * (1 - z * z * (3 - 2 * z)); };
+  const veil = clamp((0.75 - tune.gam) * 1.7, 0, 0.55), hold = (x) => { const z = clamp(x / (tune.mid * 0.9), 0, 1); return 1 - veil * (1 - z * z * (3 - 2 * z)); };
   const con = o.con ?? 0.2, curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = clamp((i - tune.lo) / (tune.hi - tune.lo), 0, 1), v = Math.pow(x, tune.gam) * hold(x); curve[i] = 255 * lerp(v, v * v * (3 - 2 * v), con); }
   return curve;
 }

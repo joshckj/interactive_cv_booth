@@ -15,11 +15,11 @@ Every look starts from the same clean photo edit, so pictures stay sharp and the
 
 ## Shape
 
-- `FRAMES` (`booth/frontend/filters/frames.js:207`) is the list. `kit` (`booth/frontend/filters/frames.js:53`) gives each look its drawing tools.
+- `FRAMES` (`booth/frontend/filters/frames.js:206`) is the list. `kit` (`booth/frontend/filters/frames.js:53`) gives each look its drawing tools.
 - `enhance` (`booth/frontend/filters/photo.js:148`) is the full edit for saved photos. live-photo.js does the same steps on the graphics card.
 - `trim` (`booth/frontend/filters/windows.js:238`) draws the object and the white border. `TRIMS` (`booth/frontend/filters/windows.js:86`) has one design for each look.
 - `findPeople` (`booth/frontend/filters.js:41`) asks people-worker.js to cut people out, for looks that draw behind them. `NO_PEOPLE` (`booth/frontend/filters.js:23`) lists the looks that don't need it.
-- `pinched` (`booth/frontend/filters.js:274`) is the pinch that moves to the next look.
+- `pinched` (`booth/frontend/filters.js:271`) is the pinch that moves to the next look.
 
 ## Connected to
 

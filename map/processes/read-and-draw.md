@@ -16,12 +16,12 @@ While a frame is being made, the screen shows the picture the hands were read fr
 
 ## Steps
 
-1. `loop` (`booth/frontend/app.js:552`) runs on every screen refresh, and reads the hands only when `countPictures` (`booth/frontend/app.js:134`) saw a new camera picture.
-2. `trackHands` (`booth/frontend/app.js:191`) reads the hands. `keepPace` (`booth/frontend/app.js:220`) notices when readings get slower with a frame on screen.
-3. `pairUp` (`booth/frontend/pairs.js:67`) sorts them into people.
-4. `readPinches` (`booth/frontend/app.js:544`), `updatePalm` (`booth/frontend/app.js:338`) and `shape` (`booth/frontend/app.js:314`) act on them.
+1. `loop` (`booth/frontend/app.js:537`) runs on every screen refresh, and reads the hands only when `countPictures` (`booth/frontend/app.js:135`) saw a new camera picture.
+2. `trackHands` (`booth/frontend/app.js:177`) reads the hands. `keepPace` (`booth/frontend/app.js:213`) notices when readings get slower with a frame on screen.
+3. `pairUp` (`booth/frontend/pairs.js:53`) sorts them into people.
+4. `readPinches` (`booth/frontend/app.js:532`), `updatePalm` (`booth/frontend/app.js:331`) and `shape` (`booth/frontend/app.js:307`) act on them.
 5. The guide picks its card.
-6. `draw` (`booth/frontend/app.js:517`) paints each frame with `drawLive` (`booth/frontend/filters.js:194`), then the countdown and the fingertip boxes.
+6. `draw` (`booth/frontend/app.js:505`) paints each frame with `drawLive` (`booth/frontend/filters.js:191`), then the countdown and the fingertip boxes.
 
 Finding people for the filters runs beside this, in a worker.
 

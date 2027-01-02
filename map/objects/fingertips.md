@@ -15,7 +15,7 @@ The hand model needs to see the palm. Close to the camera, as for a big frame, t
 
 ## Shape
 
-- `keepHands` (`booth/frontend/closeup.js:197`) returns the hands to use. A hand it filled in carries `.followed`.
+- `keepHands` (`booth/frontend/closeup.js:199`) returns the hands to use. A hand it filled in carries `.followed`.
 - `findTips` (`booth/frontend/closeup.js:58`) asks the network, at most two hands at a time.
 - `sameHand` (`booth/frontend/closeup.js:125`) and `eachOnce` (`booth/frontend/closeup.js:131`) drop a hand that was found twice.
 - `steadyHands` (`booth/frontend/steady.js:23`) gives each hand an `.id`. A tip that leaps must be confirmed by the next readings, and a lost hand keeps its place for a moment (`.held`, `.gone`).

@@ -1,5 +1,5 @@
-/* The little guide at the bottom of the camera picture: one line with a small drawing and a few words, so it hardly covers anything.
-   The longer explanation and the pose ideas are in the side panel. app.js says which card to show (guide), this file draws it. */
+/* The little guide at the bottom of the camera picture: a drawing, a few big words and one short line, because people stand a
+   step or two away from the screen and nobody reads a paragraph there. app.js says which card to show (guide), this file draws it. */
 const INK = "#0a0a0a", BLUE = "#2563eb", PINK = "#ff5f9e";
 
 /* ---------- drawings, all on a 96 x 72 sheet ---------- */
@@ -49,7 +49,8 @@ const svg = (inside, cls = "") => `<svg class="${cls}" viewBox="0 0 96 72" aria-
 export const picture = (name) => svg(PICTURES[name]);
 
 /* ---------- the cards ---------- */
-/* pic: a drawing. title: the thing to do, in as few words as possible. text: one line for the side panel. poses: pose ideas there too */
+/* pic: a drawing. title: the thing to do, in as few words as possible. text: one short line. small: no drawing as big, for when hands or faces
+   need the room. poses: pose ideas beside it */
 const CARDS = {
   frame: () => ({ pic: "frame", title: "Make a frame with your hands", text: "Your thumbs and index fingers are the corners" }),
   wait: () => ({ pic: "frame", title: "Getting ready…", text: "In a moment you can make a frame with your hands" }),
@@ -58,45 +59,39 @@ const CARDS = {
   apart: () => ({ pic: "apart", title: "Move your hands apart", text: "The frame is still too small" }),
   back: () => ({ pic: "back", title: "Move back a little", text: "Until your palms show, then come closer again" }),
   crowd: () => ({ pic: "crowd", title: "Stand a little further apart", text: "Your hands are hard to tell apart" }),
-  shape: () => ({ pic: "pinch", title: "Hold still to lock it", text: "Pinch to change the filter" }),
-  hold: () => ({ pic: "hold", title: "Hold still…", text: "" }),
-  draft: () => ({ pic: "mouse", title: "Drag the corners, then press Lock", text: "Then press Lock frame here" }),
+  shape: () => ({ pic: "pinch", title: "Hold still to lock it", text: "Pinch to change the filter", small: true }),
+  hold: () => ({ pic: "hold", title: "Hold still…", text: "", small: true }),
+  draft: () => ({ pic: "mouse", title: "Drag the corners into shape", text: "Then press Lock frame here", small: true }),
   mouse: () => ({ pic: "mouse", title: "Drag on the picture", text: "That draws a frame with the mouse" }),
   lower: () => ({ pic: "lower", title: "Lower your hands", text: "Then show one open palm" }),
   palm: ({ n, all, whole, more }) => ({ pic: "palm", title: n > 1 ? `Open palm for photo ${n} of ${all}` : "Show one open palm", text: more ? "That starts the photos. Or make another frame" : whole ? "All of you goes in the frame, use the whole room" : "Stand right behind the frame", poses: true }),
-  keep: () => ({ pic: "palm", title: "Keep your palm up…", text: "" }),
+  keep: () => ({ pic: "palm", title: "Keep your palm up…", text: "", small: true }),
   press: ({ button }) => ({ pic: "look", title: `Press ${button}`, text: "When you're ready", poses: true }),
-  main: () => ({ pic: "palm", title: "Open palm for the background photo", text: "Stand where the frames don't cover you", poses: true }),
-  photo: ({ n, all, whole }) => ({ pic: whole ? "whole" : "behind", title: all > 1 ? `Photo ${n} of ${all}` : "Look at the camera", text: whole ? "All of you goes in the frame" : "Stay behind the frame" }),
-  smile: () => ({ pic: "look", title: "Look at the camera", text: "" }),
-  strip: () => ({ pic: "strip", title: "Making your picture strip…", text: "" }),
-  next: ({ n, all }) => ({ pic: "look", title: `Picture ${n} of ${all} done`, text: "The next one starts by itself. Make new frames for it" }),
-  noStrip: () => ({ pic: "strip", title: "The strip couldn't be made", text: "Your three pictures are still here" }),
+  main: () => ({ pic: "palm", title: "Open palm for the main picture", text: "Stand where the frames don't cover you", poses: true }),
+  photo: ({ n, all, whole }) => ({ pic: whole ? "whole" : "behind", title: all > 1 ? `Photo ${n} of ${all}` : "Look at the camera", text: whole ? "All of you goes in the frame" : "Stay behind the frame", small: true }),
+  smile: () => ({ pic: "look", title: "Look at the camera", text: "", small: true }),
+  strip: () => ({ pic: "strip", title: "Making your picture strip…", text: "", small: true }),
+  noStrip: () => ({ pic: "strip", title: "The strip couldn't be made", text: "Your main picture is still here", small: true }),
 };
 const CALM_MS = 350;         // a new card must be wanted this long first, so the guide doesn't flicker while hands move about
 const POSE_MS = 4000;        // how long each pose idea stays
-let box = null, side = null, on = "", wanted = "", since = 0, pose = 0, poseAt = 0;
-/* el: the line on the camera picture. more: the place in the side panel for the longer explanation and the pose ideas */
-export const guideBox = (el, more) => { box = el; side = more; };
-/* keep the line off a frame that reaches low. It only moves back once the frame is well clear */
+let box = null, on = "", wanted = "", since = 0, pose = 0, poseAt = 0;
+export const guideBox = (el) => { box = el; };
+/* keep the card off a frame that reaches low: the countdown is in its lower part. It only moves back once the frame is well clear */
 let up = false;
-export function guideAway(bottom) { up = bottom > (up ? 0.82 : 0.9); box.classList.toggle("high", up); }   // bottom: the lowest point, as a share of the picture's height
-/* card: a name from CARDS, or "" for none. about: numbers and choices for its words, and round: "1/3", the picture being made.
-   calm: may be called for every picture, and waits for CALM_MS */
+export function guideAway(bottom) { up = bottom > (up ? 0.76 : 0.84); box.classList.toggle("high", up); }   // bottom: the lowest point, as a share of the picture's height
+/* card: a name from CARDS, or "" for none. about: numbers and choices for its words. calm: may be called for every picture, and waits for CALM_MS */
 export function guide(card, about = {}, calm = false) {
   const now = performance.now(), key = card && card + JSON.stringify(about);
   if (key !== wanted) { wanted = key; since = now; }
-  if (key !== on && (!calm || !on || now - since >= CALM_MS)) { on = key; show(card && CARDS[card](about), about.round); }
-  const spot = side.querySelector(".pose");
+  if (key !== on && (!calm || !on || now - since >= CALM_MS)) { on = key; show(card && CARDS[card](about)); }
+  const spot = box.querySelector(".pose");
   if (spot && now - poseAt > POSE_MS) { pose = (pose + 1) % POSES.length; poseAt = now; spot.innerHTML = posed(); }
 }
 const posed = () => `${svg(POSES[pose][1])}<span><i>Pose idea</i>${POSES[pose][0]}</span>`;
-function show(c, round) {
-  box.hidden = !c; side.hidden = !c || !(c.text || c.poses); if (!c) { box.replaceChildren(); side.replaceChildren(); return; }
-  poseAt = performance.now();
-  box.innerHTML = `${round ? "<i></i>" : ""}${svg(PICTURES[c.pic], "pic")}<b></b>`;
-  if (round) box.querySelector("i").textContent = round;
-  box.querySelector("b").textContent = c.title;
-  side.innerHTML = `<p></p>${c.poses ? `<div class="pose" aria-hidden="true">${posed()}</div>` : ""}`;
-  const p = side.querySelector("p"); p.textContent = c.text; p.hidden = !c.text;
+function show(c) {
+  box.hidden = !c; if (!c) { box.replaceChildren(); return; }
+  box.classList.toggle("small", !!c.small); poseAt = performance.now();
+  box.innerHTML = `${svg(PICTURES[c.pic], "pic")}<div class="words"><b></b><span></span></div>${c.poses ? `<div class="pose" aria-hidden="true">${posed()}</div>` : ""}`;
+  const [b, t] = box.querySelector(".words").children; b.textContent = c.title; t.textContent = c.text; t.hidden = !c.text;
 }

@@ -11,15 +11,9 @@ Open work for Frame Booth. Completed items are listed at the end for context; th
   - [ ] One person locks a frame and lowers their hands while the other is still making one.
   - [ ] Alone, move both hands slowly toward the camera. The frame should grow without jumping.
   - [ ] Note the hand readings a second at the top right with one and with two people.
-- [ ] In a dim room the hands of two people are still found less reliably than in good light.
 - [ ] A person standing much further back isn't found while their hand is right next to a much bigger hand of the person in front. The rule that ignores a hand found twice (`sameHand` in `booth/frontend/closeup.js`) takes it for a mistake.
 
-- [ ] Try the three-picture strip with real visitors: is 5 seconds between pictures right, and is the whole round too long for a queue?
-
 ## Recently completed
-
-- The strip holds three full pictures, each with its own frames and background photo.
-- Small instructions, a centred countdown, and brighter inside pictures saved with more detail.
 
 - Without a fast graphics card the live picture inside a frame is much sharper, at the camera's own size on a fast processor. Still to be tried on a real older computer.
 - The camera picture shows a drawing and a few big words for what to do next, says what is in the way when no frame appears, and suggests poses. Still to be tried with real visitors.
